@@ -30,9 +30,10 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from scipy.ndimage import distance_transform_edt, gaussian_filter, label, sobel
 
 ROOT = Path(__file__).resolve().parent
-MAT_CODE = {1: 0, 6: 0, 2: 96, 3: 128, 4: 160, 5: 240}
+MAT_CODE = {1: 0, 6: 48, 2: 96, 3: 128, 4: 160, 5: 240}
 
 
 def fnv1a_64_alpha(opaque_mask: np.ndarray) -> int:
@@ -63,8 +64,45 @@ def pack_nrm_ao(normal: np.ndarray, ao: np.ndarray, mat: np.ndarray, valid: np.n
     return out
 
 
+def build_palette_luts(
+    pal: np.ndarray, cfg: dict | None
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Build per-palette-index (deshaded_rgb, mat_id, shadow) LUTs from species config."""
+    n_pal = len(pal)
+    deshaded_rgb = pal.copy().astype(np.uint8)
+    luma = 0.299 * pal[:, 0] + 0.587 * pal[:, 1] + 0.114 * pal[:, 2]
+    mat_lut = np.where(luma < 45.0, 6, 1).astype(np.uint8)
+    shadow_lut = np.zeros(n_pal, dtype=np.float32)
+
+    if cfg:
+        deshade = cfg.get("deshade", {})
+        if deshade.get("mode") == "declarative":
+            for k_str, entry in deshade.get("entries", {}).items():
+                idx = int(k_str)
+                if not (0 <= idx < n_pal):
+                    continue
+                mat_lut[idx] = int(entry.get("mat", 1))
+                shadow_lut[idx] = float(entry.get("shadow", 0.0))
+                base_rgb = entry.get("base_rgb", "palette")
+                if base_rgb == "palette":
+                    deshaded_rgb[idx] = pal[idx]
+                elif isinstance(base_rgb, str) and base_rgb.startswith("lit:"):
+                    ref_idx = int(base_rgb.split(":", 1)[1])
+                    if 0 <= ref_idx < n_pal:
+                        deshaded_rgb[idx] = pal[ref_idx]
+                elif isinstance(base_rgb, (list, tuple)) and len(base_rgb) == 3:
+                    deshaded_rgb[idx] = np.clip(np.round(base_rgb), 0, 255).astype(np.uint8)
+
+    return deshaded_rgb, mat_lut, shadow_lut
+
+
 def export_species_view(
-    species: str, monsno: int, view: str, out_dir: Path, suffix: str = ""
+    species: str,
+    monsno: int,
+    view: str,
+    out_dir: Path,
+    suffix: str = "",
+    cfg: dict | None = None,
 ) -> Path | None:
     ext_dir = ROOT / "out" / "extracted" / species
     l1_dir = ROOT / "out" / "lighting" / species
@@ -103,20 +141,136 @@ def export_species_view(
     atlas_nrm_ao[..., 1] = 128
     atlas_nrm_ao[..., 2] = 255
 
-    # Default opaque atlas pixels to vanilla palette colors if any cell wasn't covered in frame-0
+    # Fill opaque atlas pixels: de-shade + 2D-sculpt non-Frame-0 animation cells,
+    # then scatter exact V4 3D-guided Frame-0 pixels onto (ay, ax) without ever overwriting them.
     manifest = json.loads((ext_dir / f"{view}_manifest.json").read_text(encoding="utf-8"))
     pal = np.array(manifest["palette_rgb"], dtype=np.uint8)
     opaque_atlas = atlas_idx > 0
-    atlas_albedo[opaque_atlas, :3] = pal[atlas_idx[opaque_atlas]]
-    atlas_albedo[opaque_atlas, 3] = 255
+    l_cal = [float(x) for x in cal["L_cal"]]
 
     ay = coords[valid, 0]
     ax = coords[valid, 1]
+    covered_f0 = np.zeros((atlas_h, atlas_w), dtype=bool)
+    covered_f0[ay, ax] = True
+    uncov = opaque_atlas & ~covered_f0
+
+    # Scatter exact V4 3D-guided Frame-0 pixels onto (ay, ax) first.
     atlas_albedo[ay, ax] = asm_albedo[valid]
     atlas_nrm_ao[ay, ax] = asm_nrm_ao[valid]
 
+    if np.any(uncov):
+        deshaded_rgb, mat_lut, shadow_lut = build_palette_luts(pal, cfg)
+        atlas_mat = np.zeros((atlas_h, atlas_w), dtype=np.uint8)
+        atlas_mat[opaque_atlas] = mat_lut[atlas_idx[opaque_atlas]]
+        shadow_2d = np.zeros((atlas_h, atlas_w), dtype=np.float32)
+        shadow_2d[opaque_atlas] = shadow_lut[atlas_idx[opaque_atlas]]
+
+        atlas_albedo[uncov, :3] = deshaded_rgb[atlas_idx[uncov]]
+        atlas_albedo[uncov, 3] = 255
+
+        # Decode Frame-0 normals & AO for seamless inpainting into occluded parts of partially-covered cells.
+        f0_nx = (atlas_nrm_ao[..., 0].astype(np.float32) / 255.0) * 2.0 - 1.0
+        f0_ny = (atlas_nrm_ao[..., 1].astype(np.float32) / 255.0) * 2.0 - 1.0
+        f0_nz = np.sqrt(np.clip(1.0 - f0_nx * f0_nx - f0_ny * f0_ny, 0.0, 1.0))
+        f0_ao = atlas_nrm_ao[..., 2].astype(np.float32) / 255.0
+
+        interior_mask = opaque_atlas & (atlas_mat != 6)
+        l_vec = np.array(l_cal, dtype=np.float32)
+
+        nrm_uncov = np.zeros((atlas_h, atlas_w, 3), dtype=np.float32)
+        nrm_uncov[..., 2] = 1.0
+        ao_uncov = np.ones((atlas_h, atlas_w), dtype=np.float32)
+
+        # Process each atlas island independently to avoid bleeding across cells:
+        #   1. Partially-covered cell (has Frame-0 pixels + occluded pixels): extrapolate
+        #      the cell's own 3D-guided normals/AO into the occluded hole -> zero cutout seams.
+        #   2. Tiny rectangular overlay patch (area <= 140 px and fill_ratio >= 0.78, e.g.
+        #      blinking eyelid/mouth patch): flat front-facing normals to blend into the face.
+        #   3. All other uncovered animation cells (e.g. Cofagrigus closed, Sandile walk/body
+        #      cells, alternate limbs/heads): per-component normalized 3D ellipsoidal dome
+        #      + palette shadow bias so they get full dynamic Day/Sunset/Night cel-shading.
+        comp_map, n_comp = label(opaque_atlas)
+        for cid in range(1, n_comp + 1):
+            cmask = comp_map == cid
+            c_uncov = cmask & uncov
+            if not np.any(c_uncov):
+                continue
+            ys, xs = np.where(cmask)
+            y0, y1 = int(ys.min()), int(ys.max()) + 1
+            x0, x1 = int(xs.min()), int(xs.max()) + 1
+            sub_cm = cmask[y0:y1, x0:x1]
+            sub_u = c_uncov[y0:y1, x0:x1]
+            c_cov = cmask & covered_f0
+            if np.any(c_cov):
+                sub_cov = c_cov[y0:y1, x0:x1]
+                _, (ny_i, nx_i) = distance_transform_edt(~sub_cov, return_indices=True)
+                sx = f0_nx[y0:y1, x0:x1][ny_i, nx_i]
+                sy = f0_ny[y0:y1, x0:x1][ny_i, nx_i]
+                sz = f0_nz[y0:y1, x0:x1][ny_i, nx_i]
+                sao = f0_ao[y0:y1, x0:x1][ny_i, nx_i]
+                w_m = sub_cm.astype(np.float32)
+                w_blur = np.maximum(gaussian_filter(w_m, sigma=1.5, mode="constant", cval=0.0), 1e-6)
+                sx = gaussian_filter(sx * w_m, sigma=1.5, mode="constant", cval=0.0) / w_blur
+                sy = gaussian_filter(sy * w_m, sigma=1.5, mode="constant", cval=0.0) / w_blur
+                sz = gaussian_filter(sz * w_m, sigma=1.5, mode="constant", cval=0.0) / w_blur
+                sao = gaussian_filter(sao * w_m, sigma=1.5, mode="constant", cval=0.0) / w_blur
+                slen = np.sqrt(sx * sx + sy * sy + sz * sz)
+                sx = np.where(slen > 1e-6, sx / np.maximum(slen, 1e-6), 0.0)
+                sy = np.where(slen > 1e-6, sy / np.maximum(slen, 1e-6), 0.0)
+                sz = np.where(slen > 1e-6, sz / np.maximum(slen, 1e-6), 1.0)
+                nrm_uncov[y0:y1, x0:x1, 0][sub_u] = sx[sub_u]
+                nrm_uncov[y0:y1, x0:x1, 1][sub_u] = sy[sub_u]
+                nrm_uncov[y0:y1, x0:x1, 2][sub_u] = sz[sub_u]
+                ao_uncov[y0:y1, x0:x1][sub_u] = np.clip(sao[sub_u], 0.45, 1.0)
+            else:
+                area = int(sub_cm.sum())
+                bbox_area = max((y1 - y0) * (x1 - x0), 1)
+                fill_ratio = float(area) / float(bbox_area)
+                if area <= 140 and fill_ratio >= 0.78:
+                    # Solid rectangular overlay patch (blink eyelid, mouth patch).
+                    nrm_uncov[y0:y1, x0:x1, 0][sub_u] = 0.0
+                    nrm_uncov[y0:y1, x0:x1, 1][sub_u] = 0.0
+                    nrm_uncov[y0:y1, x0:x1, 2][sub_u] = 1.0
+                    ao_uncov[y0:y1, x0:x1][sub_u] = 1.0
+                else:
+                    # Full normalized ellipsoidal 3D dome across the whole cell.
+                    sub_int = interior_mask[y0:y1, x0:x1] & sub_cm
+                    if not np.any(sub_int):
+                        sub_int = sub_cm
+                    # Pad by 2px so borders drop cleanly to 0 for Sobel gradient.
+                    pad_int = np.pad(sub_int, 2, mode="constant", constant_values=False)
+                    d_sub = distance_transform_edt(pad_int).astype(np.float32)
+                    d_max = max(float(d_sub.max()), 3.0)
+                    u_sub = np.clip(d_sub / d_max, 0.0, 1.0)
+                    dome_h = np.sqrt(np.clip(1.0 - (1.0 - u_sub) ** 2, 0.0, 1.0)) * pad_int.astype(np.float32)
+                    sigma = max(1.0, min(2.2, d_max * 0.18))
+                    h_sm = gaussian_filter(dome_h, sigma=sigma, mode="constant", cval=0.0)
+                    gx = (sobel(h_sm, axis=1) / 8.0)[2:-2, 2:-2]
+                    gy = (sobel(h_sm, axis=0) / 8.0)[2:-2, 2:-2]
+                    u_in = u_sub[2:-2, 2:-2]
+                    sub_sh = shadow_2d[y0:y1, x0:x1]
+                    nx_c = -gx * 2.2 + 0.45 * sub_sh * l_vec[0]
+                    ny_c = gy * 2.2 + 0.45 * sub_sh * l_vec[1]
+                    nz_c = 0.48 + 0.28 * u_in + 0.15 * sub_sh * l_vec[2]
+                    nlen = np.sqrt(nx_c * nx_c + ny_c * ny_c + nz_c * nz_c)
+                    nx_c = np.where(nlen > 1e-6, nx_c / np.maximum(nlen, 1e-6), 0.0)
+                    ny_c = np.where(nlen > 1e-6, ny_c / np.maximum(nlen, 1e-6), 0.0)
+                    nz_c = np.maximum(np.where(nlen > 1e-6, nz_c / np.maximum(nlen, 1e-6), 1.0), 0.25)
+                    nlen2 = np.sqrt(nx_c * nx_c + ny_c * ny_c + nz_c * nz_c)
+                    nrm_uncov[y0:y1, x0:x1, 0][sub_u] = (nx_c / np.maximum(nlen2, 1e-6))[sub_u]
+                    nrm_uncov[y0:y1, x0:x1, 1][sub_u] = (ny_c / np.maximum(nlen2, 1e-6))[sub_u]
+                    nrm_uncov[y0:y1, x0:x1, 2][sub_u] = (nz_c / np.maximum(nlen2, 1e-6))[sub_u]
+                    ao_c = np.clip(0.58 + 0.42 * u_in + 0.18 * sub_sh, 0.38, 1.0)
+                    ao_uncov[y0:y1, x0:x1][sub_u] = ao_c[sub_u]
+
+        flat_mask = (atlas_mat == 6) | (atlas_mat == 4) | (atlas_mat == 5)
+        nrm_uncov[flat_mask] = (0.0, 0.0, 1.0)
+        ao_uncov[flat_mask] = 1.0
+
+        uncov_nrm_ao = pack_nrm_ao(nrm_uncov, ao_uncov, atlas_mat, uncov)
+        atlas_nrm_ao[uncov] = uncov_nrm_ao[uncov]
+
     alpha_hash = fnv1a_64_alpha(opaque_atlas)
-    l_cal = [float(x) for x in cal["L_cal"]]
     em_ys, em_xs = np.where(mat == 5)
     flame_uv = (float(np.mean(em_xs)) / max(asm_w, 1), float(np.mean(em_ys)) / max(asm_h, 1)) if len(em_xs) > 0 else (-1.0, -1.0)
 
@@ -159,7 +313,7 @@ def main() -> int:
         sp, monsno = c["species"], int(c["monsno"])
         suffix = "_f" if c.get("female", False) else ""
         for view in ("front", "back"):
-            p = export_species_view(sp, monsno, view, args.out, suffix=suffix)
+            p = export_species_view(sp, monsno, view, args.out, suffix=suffix, cfg=c)
             if p is not None:
                 count += 1
     print(f"Exported {count} .esr packs -> {args.out}")
