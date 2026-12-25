@@ -1,0 +1,39 @@
+{
+  "species": "frillish_f",
+  "display_name": "Frillish (F)",
+  "monsno": 592,
+  "female": true,
+  "dae_rel": "frillish_f/592_f.glb",
+  "img_prefix": "pm0592_00_f_",
+  "include_geos": [
+    "Object_0",
+    "Object_1"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 36.0,
+    "elevation_deg": 4.0
+  },
+  "camera_back": {
+    "azimuth_deg": -140.0,
+    "elevation_deg": 4.0
+  },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1":  { "mat": 1, "shadow": 0.48,  "base_rgb": "lit:1" },
+      "2":  { "mat": 1, "shadow": -0.48, "base_rgb": "lit:1" },
+      "3":  { "mat": 1, "shadow": 0.48,  "base_rgb": "lit:3" },
+      "4":  { "mat": 1, "shadow": -0.50, "base_rgb": "lit:3" },
+      "5":  { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "6":  { "mat": 4, "shadow": 0.0,   "base_rgb": "palette" },
+      "9":  { "mat": 6, "shadow": 0.0,   "base_rgb": "palette" },
+      "10": { "mat": 4, "shadow": 0.0,   "base_rgb": "palette" },
+      "14": { "mat": 4, "shadow": 0.0,   "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Female pink jellyfish with pale-pink frilly crown, collar, and tentacle skirt, bright pink body/arms, red-and-blue eyes, and maroon colored outlines."
+  ]
+}

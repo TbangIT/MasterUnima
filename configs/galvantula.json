@@ -1,0 +1,35 @@
+{
+  "species": "galvantula",
+  "display_name": "Galvantula",
+  "monsno": 596,
+  "dae_rel": "galvantula/596.glb",
+  "img_prefix": "pm0596_00_",
+  "include_geos": [
+    "Object_0",
+    "Object_1"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 24, "elevation_deg": 4 },
+  "camera_back": { "azimuth_deg": -124, "elevation_deg": 12 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1":  { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "2":  { "mat": 1, "shadow": -0.45, "base_rgb": "lit:1" },
+      "3":  { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "4":  { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "5":  { "mat": 1, "shadow": -0.45, "base_rgb": "lit:4" },
+      "6":  { "mat": 1, "shadow": -0.70, "base_rgb": "lit:4" },
+      "7":  { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "9":  { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "10": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:9" },
+      "11": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "12": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "15": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Large fuzzy electric tarantula Pokémon with yellow furry legs and head, lavender-grey abdomen stripes, spiky cobalt-blue rear tufts, and six blue eyes."
+  ]
+}

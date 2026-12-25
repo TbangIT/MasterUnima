@@ -1,0 +1,35 @@
+{
+  "species": "braviary",
+  "display_name": "Braviary",
+  "monsno": 628,
+  "dae_rel": "braviary/628.glb",
+  "img_prefix": "pm0628_00_",
+  "include_geos": ["Object_0", "Object_1"],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 28, "elevation_deg": 4 },
+  "camera_back": { "azimuth_deg": -160, "elevation_deg": 4 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:1" },
+      "2": { "mat": 1, "shadow": 0.0, "base_rgb": "palette" },
+      "3": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:3" },
+      "4": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:3" },
+      "5": { "mat": 1, "shadow": 0.0, "base_rgb": "palette" },
+      "6": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "7": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:1" },
+      "8": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "9": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "10": { "mat": 3, "shadow": 0.45, "base_rgb": "lit:10" },
+      "11": { "mat": 3, "shadow": -0.45, "base_rgb": "lit:10" },
+      "12": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:12" },
+      "13": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:12" },
+      "14": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "15": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Large eagle Pokemon with crimson upper plumage, dark navy underwings and torso, white headdress feathers with blue tips, cream neck mane, yellow-and-blue banded tail, and yellow beak and talons."
+  ]
+}

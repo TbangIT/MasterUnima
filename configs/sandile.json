@@ -1,0 +1,36 @@
+{
+  "species": "sandile",
+  "display_name": "Sandile",
+  "monsno": 551,
+  "dae_rel": "sandile/551.glb",
+  "img_prefix": "pm0551_00_",
+  "include_geos": [
+    "pm0551_00_BodySkin_Body01_0",
+    "pm0551_00_FaceSkin_Body00_0",
+    "pm0551_00_FaceSkin_Eye_0",
+    "pm0551_00_TongueSkin_Body00_0"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 48.0, "elevation_deg": 20.0 },
+  "camera_back": { "azimuth_deg": -124.0, "elevation_deg": 4.0 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "2": { "mat": 1, "shadow": 0.70, "base_rgb": "lit:3" },
+      "3": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "4": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:3" },
+      "5": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "8": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "9": { "mat": 1, "shadow": -0.50, "base_rgb": "palette" },
+      "10": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "11": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:10" },
+      "12": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "13": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Small quadrupedal desert crocodile with tan hide, dark-charcoal dorsal stripes and eye-membrane mask, and pink underbelly."
+  ]
+}

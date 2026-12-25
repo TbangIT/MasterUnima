@@ -1,0 +1,43 @@
+{
+  "species": "cobalion",
+  "display_name": "Cobalion",
+  "monsno": 638,
+  "dae_rel": "cobalion/638.glb",
+  "img_prefix": "pm0638_00_",
+  "include_geos": [
+    "Cobalion"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 48,
+    "elevation_deg": 4
+  },
+  "camera_back": {
+    "azimuth_deg": -132,
+    "elevation_deg": 4
+  },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:1" },
+      "2": { "mat": 1, "shadow": -0.50, "base_rgb": "lit:1" },
+      "3": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "4": { "mat": 2, "shadow": 0.45, "base_rgb": "lit:4" },
+      "5": { "mat": 2, "shadow": -0.50, "base_rgb": "lit:4" },
+      "6": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "7": { "mat": 1, "shadow": -0.50, "base_rgb": "lit:8" },
+      "8": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:8" },
+      "9": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "10": { "mat": 1, "shadow": -0.50, "base_rgb": "lit:11" },
+      "11": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:11" },
+      "12": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "13": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "14": { "mat": 2, "shadow": 0.45, "base_rgb": "lit:14" },
+      "15": { "mat": 2, "shadow": -0.50, "base_rgb": "lit:14" }
+    }
+  },
+  "anatomy_notes": [
+    "Stag-like legendary Pokemon with a teal body, white chest fur tuft, golden lightning-shaped horns and shoulder guards, pale ice-blue muzzle, tail, and lower legs, and steel-grey hooves, markings, and brow."
+  ]
+}

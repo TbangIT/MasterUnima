@@ -1,0 +1,41 @@
+{
+  "species": "tirtouga",
+  "display_name": "Tirtouga",
+  "monsno": 564,
+  "dae_rel": "tirtouga/564.glb",
+  "img_prefix": "pm0564_00_",
+  "include_geos": [
+    "Object_0",
+    "Object_3"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 24,
+    "elevation_deg": 20
+  },
+  "camera_back": {
+    "azimuth_deg": -152,
+    "elevation_deg": 20
+  },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "3": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "5": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "6": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:7" },
+      "7": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:7" },
+      "8": { "mat": 1, "shadow": 0.30, "base_rgb": "lit:8" },
+      "9": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:8" },
+      "10": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "11": { "mat": 2, "shadow": -0.45, "base_rgb": "lit:12" },
+      "12": { "mat": 2, "shadow": 0.45, "base_rgb": "lit:12" },
+      "13": { "mat": 1, "shadow": 0.75, "base_rgb": "lit:7" },
+      "14": { "mat": 2, "shadow": -0.50, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Prehistoric blue sea turtle with a dark slate-gray rocky shell, stone face mask, and wide front flippers."
+  ]
+}

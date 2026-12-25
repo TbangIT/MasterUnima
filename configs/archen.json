@@ -1,0 +1,41 @@
+{
+  "species": "archen",
+  "display_name": "Archen",
+  "monsno": 566,
+  "dae_rel": "archen/566.glb",
+  "img_prefix": "pm0566_00_",
+  "include_geos": [
+    "Archen"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 48,
+    "elevation_deg": 12
+  },
+  "camera_back": {
+    "azimuth_deg": -132,
+    "elevation_deg": 4
+  },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "2": { "mat": 3, "shadow": -0.45, "base_rgb": "lit:3" },
+      "3": { "mat": 3, "shadow": 0.35, "base_rgb": "lit:3" },
+      "4": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "6": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:6" },
+      "7": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:6" },
+      "8": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "9": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:9" },
+      "10": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:9" },
+      "11": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "12": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:12" },
+      "13": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:12" },
+      "14": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Feathered prehistoric dino-bird with a red scaly snout, blue head/wing/tail plumes, yellow body plumage, and white claws and teeth."
+  ]
+}

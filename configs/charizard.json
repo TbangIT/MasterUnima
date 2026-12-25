@@ -1,0 +1,26 @@
+{
+  "species": "charizard",
+  "display_name": "Charizard",
+  "monsno": 6,
+  "dae_rel": "charizard/6.glb",
+  "img_prefix": "pm0006_00_",
+  "include_geos": null,
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 28.0,
+    "elevation_deg": 12.0
+  },
+  "camera_back": {
+    "azimuth_deg": -146.0,
+    "elevation_deg": 14.0
+  },
+  "deshade": {
+    "mode": "custom"
+  },
+  "anatomy_notes": [
+    "BodyA: orange torso, cream belly, neck, thighs/feet, tail base, white claws.",
+    "BodyB: head, dual backward-swept skin-covered horns, wing arms, teal wing membranes.",
+    "FireCoreA & FireStenA: emissive tail flame with warm local cel-stepped bounce."
+  ]
+}

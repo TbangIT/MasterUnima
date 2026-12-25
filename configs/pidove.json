@@ -1,0 +1,38 @@
+{
+  "species": "pidove",
+  "display_name": "Pidove",
+  "monsno": 519,
+  "dae_rel": "pidove/519.glb",
+  "img_prefix": "pm0519_00_",
+  "include_geos": [
+    "mesh0_001_assets_textures_pm0519_00_Body1_001-material_0",
+    "mesh1_001_assets_textures_pm0519_00_Eye1_001-material_0"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 16, "elevation_deg": 4 },
+  "camera_back": { "azimuth_deg": -160, "elevation_deg": 4 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1":  { "mat": 1, "shadow": 0.45,  "base_rgb": "lit:1" },
+      "2":  { "mat": 1, "shadow": 0.45,  "base_rgb": "lit:2" },
+      "3":  { "mat": 1, "shadow": -0.45, "base_rgb": "lit:2" },
+      "4":  { "mat": 1, "shadow": 0.45,  "base_rgb": "lit:4" },
+      "5":  { "mat": 1, "shadow": -0.50, "base_rgb": "lit:4" },
+      "6":  { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "7":  { "mat": 1, "shadow": 0.45,  "base_rgb": "lit:7" },
+      "8":  { "mat": 1, "shadow": -0.45, "base_rgb": "lit:7" },
+      "9":  { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "10": { "mat": 4, "shadow": 0.0,   "base_rgb": "palette" },
+      "11": { "mat": 4, "shadow": 0.0,   "base_rgb": "palette" },
+      "12": { "mat": 4, "shadow": 0.0,   "base_rgb": "palette" },
+      "13": { "mat": 1, "shadow": 0.0,   "base_rgb": "palette" },
+      "14": { "mat": 4, "shadow": 0.0,   "base_rgb": "palette" },
+      "15": { "mat": 6, "shadow": 0.0,   "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Small plump pigeon Pokemon with light-gray head/wing bars, white chest, dark charcoal wing/tail plumage, pink heart-shaped cere and feet, and bright yellow eyes."
+  ]
+}

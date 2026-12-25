@@ -1,0 +1,37 @@
+{
+  "species": "meloetta",
+  "display_name": "Meloetta",
+  "monsno": 648,
+  "dae_rel": "meloetta/648.glb",
+  "img_prefix": "pm0648_00_",
+  "include_geos": [
+    "Meloetta"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 28, "elevation_deg": 4 },
+  "camera_back": { "azimuth_deg": -132, "elevation_deg": 20 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "2": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "3": { "mat": 1, "shadow": -0.50, "base_rgb": "lit:4" },
+      "4": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "5": { "mat": 1, "shadow": -0.50, "base_rgb": "lit:8" },
+      "6": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "7": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "8": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "9": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "10": { "mat": 1, "shadow": -0.50, "base_rgb": "lit:9" },
+      "11": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "12": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "13": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "14": { "mat": 1, "shadow": 0.0, "base_rgb": "palette" },
+      "15": { "mat": 1, "shadow": 0.0, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Small humanoid musical fairy with flowing pale-green hair patterned with musical staves and teal notes, white face and dress sash, dark taupe body and mic headpiece, and turquoise eyes."
+  ]
+}

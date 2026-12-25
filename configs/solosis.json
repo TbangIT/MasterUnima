@@ -1,0 +1,36 @@
+{
+  "species": "solosis",
+  "display_name": "Solosis",
+  "monsno": 577,
+  "dae_rel": "solosis/577.glb",
+  "img_prefix": "pm0577_00_",
+  "include_geos": [
+    "mesh_5_pm0577_00_ShellOmoteSkin_BodyUniran_Cell_Front_0.001",
+    "mesh_0_pm0577_00_BodySkin_BodyIde00_0"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 44, "elevation_deg": 4 },
+  "camera_back": { "azimuth_deg": -136, "elevation_deg": 4 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1":  { "mat": 6, "shadow":  0.0,  "base_rgb": "palette" },
+      "2":  { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "3":  { "mat": 1, "shadow": -0.50, "base_rgb": "lit:4" },
+      "4":  { "mat": 1, "shadow":  0.45, "base_rgb": "lit:4" },
+      "5":  { "mat": 1, "shadow":  0.90, "base_rgb": "lit:10" },
+      "6":  { "mat": 1, "shadow": -0.45, "base_rgb": "lit:7" },
+      "7":  { "mat": 1, "shadow":  0.40, "base_rgb": "lit:7" },
+      "8":  { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "9":  { "mat": 6, "shadow": -0.50, "base_rgb": "palette" },
+      "10": { "mat": 1, "shadow":  0.25, "base_rgb": "lit:10" },
+      "11": { "mat": 1, "shadow":  0.70, "base_rgb": "lit:10" },
+      "12": { "mat": 1, "shadow": -0.70, "base_rgb": "lit:14" },
+      "13": { "mat": 1, "shadow": -0.35, "base_rgb": "lit:14" },
+      "14": { "mat": 1, "shadow":  0.45, "base_rgb": "lit:14" },
+      "15": { "mat": 1, "shadow": -0.20, "base_rgb": "lit:4" }
+    }
+  },
+  "anatomy_notes": ["Spherical cell-like Psychic Pokémon with a pale-green inner body, red diamond mouth, black eyes, and yellow head curl suspended inside a translucent green gel membrane."]
+}

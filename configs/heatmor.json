@@ -1,0 +1,32 @@
+{
+  "species": "heatmor",
+  "display_name": "Heatmor",
+  "monsno": 631,
+  "dae_rel": "heatmor/631.glb",
+  "img_prefix": "pm0631_00_",
+  "include_geos": ["kuitaran_00_0_0", "kuitaran_00_1_0"],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 32.0, "elevation_deg": 12.0 },
+  "camera_back": { "azimuth_deg": -124.0, "elevation_deg": 12.0 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "2":  { "mat": 1, "shadow":  0.45, "base_rgb": "lit:2" },
+      "3":  { "mat": 1, "shadow": -0.50, "base_rgb": "lit:2" },
+      "4":  { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "5":  { "mat": 1, "shadow":  0.45, "base_rgb": "lit:5" },
+      "6":  { "mat": 1, "shadow": -0.45, "base_rgb": "lit:5" },
+      "7":  { "mat": 2, "shadow":  0.45, "base_rgb": "lit:7" },
+      "8":  { "mat": 2, "shadow": -0.45, "base_rgb": "lit:7" },
+      "9":  { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "10": { "mat": 4, "shadow":  0.00, "base_rgb": "palette" },
+      "12": { "mat": 6, "shadow":  0.00, "base_rgb": "palette" },
+      "13": { "mat": 1, "shadow":  0.45, "base_rgb": "lit:13" },
+      "14": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:13" }
+    }
+  },
+  "anatomy_notes": [
+    "Anteater Pokemon with crimson body fur, yellow and orange chest stripes and claws, tan armored head and exhaust tubes wrapping its body, and white eyes."
+  ]
+}

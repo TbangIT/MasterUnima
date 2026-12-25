@@ -1,0 +1,40 @@
+{
+  "species": "elgyem",
+  "display_name": "Elgyem",
+  "monsno": 605,
+  "dae_rel": "elgyem/605.glb",
+  "img_prefix": "pm0605_00_",
+  "include_geos": null,
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 20,
+    "elevation_deg": 20
+  },
+  "camera_back": {
+    "azimuth_deg": -160,
+    "elevation_deg": 20
+  },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "2": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "3": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:2" },
+      "4": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "5": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "6": { "mat": 5, "shadow": 0.0, "base_rgb": "palette" },
+      "7": { "mat": 6, "shadow": -0.60, "base_rgb": "palette" },
+      "8": { "mat": 5, "shadow": 0.0, "base_rgb": "palette" },
+      "9": { "mat": 6, "shadow": -0.60, "base_rgb": "palette" },
+      "10": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "11": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "12": { "mat": 1, "shadow": 0.30, "base_rgb": "palette" },
+      "13": { "mat": 1, "shadow": -0.20, "base_rgb": "palette" },
+      "14": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Pale mint-teal alien body with dark gray forehead markings, bright green eyes, and glowing red, yellow, and green lights on its hands."
+  ]
+}

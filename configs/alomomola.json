@@ -1,0 +1,38 @@
+{
+  "species": "alomomola",
+  "display_name": "Alomomola",
+  "monsno": 594,
+  "dae_rel": "alomomola/594.glb",
+  "img_prefix": "pm0594_00_",
+  "include_geos": [
+    "_000_pm0594_00_006_assets_textures_pm0594_00_Eye1-material-material_0",
+    "_001_pm0594_00_006_assets_textures_pm0594_00_Body1-material-material_0"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 36, "elevation_deg": 4 },
+  "camera_back": { "azimuth_deg": -144, "elevation_deg": 4 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1":  { "mat": 1, "shadow": 0.80, "base_rgb": "lit:3" },
+      "2":  { "mat": 1, "shadow": 0.60, "base_rgb": "lit:3" },
+      "3":  { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "4":  { "mat": 1, "shadow": -0.45, "base_rgb": "lit:3" },
+      "5":  { "mat": 1, "shadow": 0.0, "base_rgb": "palette" },
+      "6":  { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "7":  { "mat": 1, "shadow": -0.45, "base_rgb": "lit:6" },
+      "8":  { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "9":  { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "10": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "11": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "12": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "13": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "14": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "15": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Flat heart-shaped sunfish Pokémon with light-pink body, coral-pink upper/lower fins and side ear-fins, teal eyelids, and yellow eyes."
+  ]
+}

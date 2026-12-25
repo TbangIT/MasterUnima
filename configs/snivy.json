@@ -1,0 +1,35 @@
+{
+  "species": "snivy",
+  "display_name": "Snivy",
+  "monsno": 495,
+  "dae_rel": "snivy/Pokemon XY/Snivy/Snivy_OpenCollada.DAE",
+  "img_prefix": "pm0495_00_",
+  "include_geos": [
+    "Snivy"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 40, "elevation_deg": 20 },
+  "camera_back": { "azimuth_deg": -140, "elevation_deg": 4 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "2": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:2" },
+      "3": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "4": { "mat": 1, "shadow": -0.50, "base_rgb": "lit:2" },
+      "5": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:5" },
+      "6": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:5" },
+      "7": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "8": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:8" },
+      "9": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:8" },
+      "10": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "11": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "12": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "15": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Bipedal reptilian Grass-type starter with a green dorsal body and leaf tail, cream underside and lower jaw, yellow collar-like frills and stripes, and red-brown eyes."
+  ]
+}

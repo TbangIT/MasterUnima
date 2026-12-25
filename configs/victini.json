@@ -1,0 +1,44 @@
+{
+  "species": "victini",
+  "display_name": "Victini",
+  "monsno": 494,
+  "dae_rel": "victini/Victini/Victini.dae",
+  "img_prefix": "pm0494_00_",
+  "include_geos": [
+    "pm0494_00_BodyBSkin_8_0",
+    "pm0494_00_HandSkin_6_0",
+    "pm0494_00_FootSkin_5_0",
+    "pm0494_00_BodyASkin_4_0",
+    "pm0494_00_BodyASkin_3_0",
+    "pm0494_00_BodyASkin_2_0",
+    "pm0494_00_BodyASkin_1_0",
+    "pm0494_00_BodyASkin_0_0"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 12, "elevation_deg": 4 },
+  "camera_back": { "azimuth_deg": -152, "elevation_deg": 4 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:1" },
+      "2": { "mat": 1, "shadow": -0.75, "base_rgb": "lit:1" },
+      "3": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:1" },
+      "4": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "5": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:5" },
+      "6": { "mat": 1, "shadow": -0.50, "base_rgb": "lit:5" },
+      "7": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "8": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "9": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "10": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "11": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "12": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "13": { "mat": 1, "shadow": 0.30, "base_rgb": "lit:13" },
+      "14": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:13" },
+      "15": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Small cream-furred mythical Pokémon with large orange-red V-shaped ear crests, blue eyes, wing-like tail tufts, and orange extremities."
+  ]
+}

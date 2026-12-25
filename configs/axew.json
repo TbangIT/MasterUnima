@@ -1,0 +1,34 @@
+{
+  "species": "axew",
+  "display_name": "Axew",
+  "monsno": 610,
+  "dae_rel": "axew/610.glb",
+  "img_prefix": "pm0610_00_",
+  "include_geos": ["Object_0", "Object_1", "Object_2"],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 48, "elevation_deg": 4 },
+  "camera_back": { "azimuth_deg": -128, "elevation_deg": 4 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "2": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "3": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:2" },
+      "4": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "5": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:4" },
+      "6": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "7": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "8": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:7" },
+      "9": { "mat": 3, "shadow": 0.45, "base_rgb": "palette" },
+      "10": { "mat": 3, "shadow": -0.45, "base_rgb": "lit:9" },
+      "11": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "12": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "13": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "14": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "15": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Small bipedal olive-green dragon with a darker olive-grey head crest, bright lime-green neck collar, pale cream cheek tusks, and red eyes."
+  ]
+}

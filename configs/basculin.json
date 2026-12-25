@@ -1,0 +1,32 @@
+{
+  "species": "basculin",
+  "display_name": "Basculin",
+  "monsno": 550,
+  "dae_rel": "basculin/550.glb",
+  "img_prefix": "pm0550_00_",
+  "include_geos": ["mesh0000", "mesh0001"],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 32.0, "elevation_deg": 4.0 },
+  "camera_back": { "azimuth_deg": -148.0, "elevation_deg": 12.0 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "2": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "3": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "4": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:3" },
+      "5": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "6": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "7": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:6" },
+      "8": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "9": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "10": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "12": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "13": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Red-Striped green fish Pokémon with dark-slate dorsal back, red lateral stripe and iris, and spiky pale-gray fins."
+  ]
+}

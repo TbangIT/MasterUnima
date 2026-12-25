@@ -1,0 +1,43 @@
+{
+  "species": "cryogonal",
+  "display_name": "Cryogonal",
+  "monsno": 615,
+  "dae_rel": "cryogonal/615.glb",
+  "img_prefix": "pm0615_00_",
+  "include_geos": [
+    "Object_0",
+    "Object_1"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 20,
+    "elevation_deg": 12
+  },
+  "camera_back": {
+    "azimuth_deg": -156,
+    "elevation_deg": 4
+  },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "2": { "mat": 2, "shadow": -0.50, "base_rgb": "lit:4" },
+      "3": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "4": { "mat": 2, "shadow": 0.35, "base_rgb": "lit:4" },
+      "5": { "mat": 2, "shadow": -0.55, "base_rgb": "lit:7" },
+      "6": { "mat": 2, "shadow": 0.50, "base_rgb": "lit:6" },
+      "7": { "mat": 2, "shadow": 0.55, "base_rgb": "lit:7" },
+      "8": { "mat": 2, "shadow": -0.35, "base_rgb": "lit:6" },
+      "9": { "mat": 2, "shadow": -0.25, "base_rgb": "lit:7" },
+      "10": { "mat": 2, "shadow": 0.85, "base_rgb": "palette" },
+      "12": { "mat": 5, "shadow": 0.0, "base_rgb": "palette" },
+      "13": { "mat": 2, "shadow": -0.35, "base_rgb": "palette" },
+      "14": { "mat": 2, "shadow": 0.25, "base_rgb": "palette" },
+      "15": { "mat": 2, "shadow": -0.60, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Hexagonal crystalline snowflake Pokemon with royal-blue and silver-white ice facets, glowing cyan eyes, and floating ice orbs."
+  ]
+}

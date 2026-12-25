@@ -1,0 +1,43 @@
+{
+  "species": "escavalier",
+  "display_name": "Escavalier",
+  "monsno": 589,
+  "dae_rel": "escavalier/589.glb",
+  "img_prefix": "pm0589_00_",
+  "include_geos": [
+    "Escavalier"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 24,
+    "elevation_deg": 4
+  },
+  "camera_back": {
+    "azimuth_deg": -152,
+    "elevation_deg": 4
+  },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "2": { "mat": 2, "shadow": 0.75, "base_rgb": "lit:3" },
+      "3": { "mat": 2, "shadow": 0.45, "base_rgb": "lit:3" },
+      "4": { "mat": 2, "shadow": -0.40, "base_rgb": "lit:3" },
+      "5": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:5" },
+      "6": { "mat": 1, "shadow": -0.50, "base_rgb": "lit:5" },
+      "7": { "mat": 2, "shadow": -0.75, "base_rgb": "lit:3" },
+      "8": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "9": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:9" },
+      "10": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:9" },
+      "11": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "12": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:12" },
+      "13": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:12" },
+      "14": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "15": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Armored beetle-knight with silver shell plates, twin red-and-silver lances, crimson helmet plume, blue inner body, yellow segmented chest, and glowing orange-yellow eyes under a dark visor."
+  ]
+}

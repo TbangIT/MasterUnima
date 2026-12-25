@@ -1,0 +1,39 @@
+{
+  "species": "beartic",
+  "display_name": "Beartic",
+  "monsno": 614,
+  "dae_rel": "beartic/614.glb",
+  "img_prefix": "pm0614_00_",
+  "include_geos": [
+    "Object_0",
+    "Object_1"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 44,
+    "elevation_deg": 4
+  },
+  "camera_back": {
+    "azimuth_deg": -132,
+    "elevation_deg": 4
+  },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "2": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "3": { "mat": 1, "shadow": -0.50, "base_rgb": "lit:4" },
+      "4": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:4" },
+      "5": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "6": { "mat": 2, "shadow": -0.45, "base_rgb": "lit:7" },
+      "7": { "mat": 2, "shadow": 0.45, "base_rgb": "lit:7" },
+      "8": { "mat": 2, "shadow": 0.85, "base_rgb": "palette" },
+      "9": { "mat": 3, "shadow": 0.0, "base_rgb": "palette" },
+      "10": { "mat": 3, "shadow": 0.50, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Large bipedal polar bear Pokemon with icy-white fur, cyan icicle beard, and dark gray claws and paw pads."
+  ]
+}

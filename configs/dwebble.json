@@ -1,0 +1,42 @@
+{
+  "species": "dwebble",
+  "display_name": "Dwebble",
+  "monsno": 557,
+  "dae_rel": "dwebble/557.glb",
+  "img_prefix": "pm0557_00_",
+  "include_geos": [
+    "Object_0",
+    "Object_1",
+    "Object_2"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 28,
+    "elevation_deg": 4
+  },
+  "camera_back": {
+    "azimuth_deg": -152,
+    "elevation_deg": 4
+  },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 1, "shadow": 0.75, "base_rgb": "lit:2" },
+      "2": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:2" },
+      "3": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:2" },
+      "4": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "5": { "mat": 1, "shadow": -0.60, "base_rgb": "lit:2" },
+      "6": { "mat": 2, "shadow": 0.45, "base_rgb": "lit:6" },
+      "7": { "mat": 2, "shadow": -0.45, "base_rgb": "lit:6" },
+      "8": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "9": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "10": { "mat": 2, "shadow": 0.40, "base_rgb": "palette" },
+      "13": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "15": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Small orange hermit-crab Pokemon with dark stalked eyes and claws tucked inside a cracked grey-brown rock shell with pale pebble flecks."
+  ]
+}

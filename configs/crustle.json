@@ -1,0 +1,44 @@
+{
+  "species": "crustle",
+  "display_name": "Crustle",
+  "monsno": 558,
+  "dae_rel": "crustle/558.glb",
+  "img_prefix": "pm0558_00_",
+  "include_geos": [
+    "mesh_0_pm0558_00_BodyASkin_VisualMaterial0_0",
+    "mesh_1_pm0558_00_BodyASkin_VisualMaterial10_0",
+    "mesh_2_pm0558_00_BodyASkin_VisualMaterial20_0",
+    "mesh_3_pm0558_00_BodyBSkin_VisualMaterial30_0"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 24,
+    "elevation_deg": 4
+  },
+  "camera_back": {
+    "azimuth_deg": -128,
+    "elevation_deg": 12
+  },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 1, "shadow": 0.75, "base_rgb": "lit:2" },
+      "2": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:2" },
+      "3": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:2" },
+      "4": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "6": { "mat": 2, "shadow": 0.45, "base_rgb": "lit:6" },
+      "7": { "mat": 2, "shadow": -0.45, "base_rgb": "lit:6" },
+      "8": { "mat": 2, "shadow": -0.75, "base_rgb": "palette" },
+      "9": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "10": { "mat": 2, "shadow": 0.45, "base_rgb": "lit:10" },
+      "11": { "mat": 2, "shadow": -0.45, "base_rgb": "lit:10" },
+      "12": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "13": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "15": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Large hermit-crab Pokemon carrying a massive rectangular slab of stratified brown sedimentary rock with a golden-ochre mineral band, orange body, brown armored claws, and yellow eyes."
+  ]
+}

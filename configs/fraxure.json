@@ -1,0 +1,35 @@
+{
+  "species": "fraxure",
+  "display_name": "Fraxure",
+  "monsno": 611,
+  "dae_rel": "fraxure/611.glb",
+  "img_prefix": "pm0611_00_",
+  "include_geos": ["Object_0", "Object_1"],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 40, "elevation_deg": 12 },
+  "camera_back": { "azimuth_deg": -140, "elevation_deg": 4 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "2": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:1" },
+      "3": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "4": { "mat": 2, "shadow": 0.45, "base_rgb": "palette" },
+      "5": { "mat": 2, "shadow": -0.45, "base_rgb": "lit:4" },
+      "6": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "7": { "mat": 3, "shadow": 0.45, "base_rgb": "palette" },
+      "8": { "mat": 3, "shadow": -0.45, "base_rgb": "lit:7" },
+      "9": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "10": { "mat": 1, "shadow": 0.35, "base_rgb": "palette" },
+      "11": { "mat": 1, "shadow": -0.45, "base_rgb": "palette" },
+      "12": { "mat": 3, "shadow": 0.45, "base_rgb": "palette" },
+      "13": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "14": { "mat": 3, "shadow": -0.45, "base_rgb": "lit:12" },
+      "15": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Bipedal grey dragon with green upper-body armor plates, large grey tusks with crimson-red bladed tips, red claws, red tail tip, and open pink mouth."
+  ]
+}

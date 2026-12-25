@@ -1,0 +1,34 @@
+{
+  "species": "tornadus",
+  "display_name": "Tornadus",
+  "monsno": 641,
+  "dae_rel": "tornadus/641.glb",
+  "img_prefix": "pm0641_00_",
+  "include_geos": ["Tornadus"],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 12, "elevation_deg": 12 },
+  "camera_back": { "azimuth_deg": -160, "elevation_deg": 20 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "2": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "3": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:4" },
+      "4": { "mat": 1, "shadow": 0.50, "base_rgb": "lit:4" },
+      "5": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "6": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:7" },
+      "7": { "mat": 1, "shadow": 0.50, "base_rgb": "lit:7" },
+      "8": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "9": { "mat": 2, "shadow": -0.45, "base_rgb": "lit:10" },
+      "10": { "mat": 2, "shadow": 0.50, "base_rgb": "lit:10" },
+      "11": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "12": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:13" },
+      "13": { "mat": 1, "shadow": 0.50, "base_rgb": "lit:13" },
+      "15": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Muscular green genie emerging from a white cloud with white hair and jagged mustache, purple spots and curling tail adorned with tan spiral pods, and yellow eyes."
+  ]
+}

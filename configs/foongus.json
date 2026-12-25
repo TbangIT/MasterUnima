@@ -1,0 +1,40 @@
+{
+  "species": "foongus",
+  "display_name": "Foongus",
+  "monsno": 590,
+  "dae_rel": "foongus/590.glb",
+  "img_prefix": "pm0590_00_",
+  "include_geos": [
+    "mesh_0_pm0590_00_Skin_001_Body-material_0",
+    "mesh_1_pm0590_00_Skin_001_Eye-material_0"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 44,
+    "elevation_deg": 20
+  },
+  "camera_back": {
+    "azimuth_deg": -124,
+    "elevation_deg": 20
+  },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:1" },
+      "2": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:1" },
+      "3": { "mat": 1, "shadow": -0.75, "base_rgb": "lit:1" },
+      "4": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "5": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:5" },
+      "6": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:5" },
+      "7": { "mat": 1, "shadow": 0.0, "base_rgb": "palette" },
+      "8": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:9" },
+      "9": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:9" },
+      "10": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "15": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Small mushroom Pokemon with a Pokeball-patterned red, cream, and brown cap, a stubby cream stem body, vertical black eyes, and a round pink mouth."
+  ]
+}

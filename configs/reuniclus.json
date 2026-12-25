@@ -1,0 +1,43 @@
+{
+  "species": "reuniclus",
+  "display_name": "Reuniclus",
+  "monsno": 579,
+  "dae_rel": "reuniclus/579.glb",
+  "img_prefix": "pm0579_00_",
+  "include_geos": [
+    "Object_0.002",
+    "Object_1.001"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 48,
+    "elevation_deg": 4
+  },
+  "camera_back": {
+    "azimuth_deg": -128,
+    "elevation_deg": 4
+  },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "2": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:10" },
+      "3": { "mat": 1, "shadow": -0.50, "base_rgb": "lit:4" },
+      "4": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:4" },
+      "5": { "mat": 5, "shadow": 0.0, "base_rgb": "palette" },
+      "6": { "mat": 1, "shadow": -0.55, "base_rgb": "lit:7" },
+      "7": { "mat": 1, "shadow": 0.40, "base_rgb": "lit:7" },
+      "8": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "9": { "mat": 1, "shadow": -0.55, "base_rgb": "lit:10" },
+      "10": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:10" },
+      "11": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:12" },
+      "12": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:12" },
+      "13": { "mat": 1, "shadow": -0.50, "base_rgb": "lit:14" },
+      "14": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:14" }
+    }
+  },
+  "anatomy_notes": [
+    "Floating psychic organism encased in a translucent green gel membrane with a pale mint-green inner body and red and yellow organelles inside its arms."
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "species": "drilbur",
+  "display_name": "Drilbur",
+  "monsno": 529,
+  "dae_rel": "drilbur/529.glb",
+  "img_prefix": "pm0529_00_",
+  "include_geos": ["Object_0"],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 40, "elevation_deg": 12 },
+  "camera_back": { "azimuth_deg": -148, "elevation_deg": 20 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1":  { "mat": 6, "shadow":  0.00, "base_rgb": "palette" },
+      "2":  { "mat": 1, "shadow": -0.45, "base_rgb": "lit:3" },
+      "3":  { "mat": 1, "shadow":  0.45, "base_rgb": "palette" },
+      "4":  { "mat": 1, "shadow":  0.75, "base_rgb": "lit:3" },
+      "5":  { "mat": 1, "shadow": -0.45, "base_rgb": "lit:6" },
+      "6":  { "mat": 1, "shadow":  0.45, "base_rgb": "palette" },
+      "8":  { "mat": 1, "shadow":  0.45, "base_rgb": "palette" },
+      "9":  { "mat": 1, "shadow": -0.45, "base_rgb": "lit:8" },
+      "10": { "mat": 1, "shadow":  0.00, "base_rgb": "palette" },
+      "11": { "mat": 1, "shadow": -0.50, "base_rgb": "palette" },
+      "12": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "13": { "mat": 3, "shadow": -0.45, "base_rgb": "lit:14" },
+      "14": { "mat": 3, "shadow":  0.45, "base_rgb": "palette" },
+      "15": { "mat": 3, "shadow":  0.75, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Small bipedal mole with dark charcoal fur, slate-blue diagonal body stripes, a white snout with a pink nose, and large three-pronged white digging claws."
+  ]
+}

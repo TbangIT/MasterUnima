@@ -1,0 +1,29 @@
+{
+  "species": "duosion",
+  "display_name": "Duosion",
+  "monsno": 578,
+  "dae_rel": "duosion/578.glb",
+  "img_prefix": "pm0578_00_",
+  "include_geos": ["Object_0.001", "Object_1.004"],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 48, "elevation_deg": 12 },
+  "camera_back": { "azimuth_deg": -124, "elevation_deg": 4 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1":  { "mat": 6, "shadow":  0.0,  "base_rgb": "palette" },
+      "2":  { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "3":  { "mat": 1, "shadow": -0.50, "base_rgb": "lit:4" },
+      "4":  { "mat": 1, "shadow":  0.45, "base_rgb": "lit:4" },
+      "5":  { "mat": 1, "shadow":  0.90, "base_rgb": "lit:10" },
+      "6":  { "mat": 1, "shadow": -0.45, "base_rgb": "lit:7" },
+      "7":  { "mat": 1, "shadow":  0.40, "base_rgb": "lit:7" },
+      "8":  { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "9":  { "mat": 6, "shadow": -0.50, "base_rgb": "palette" },
+      "10": { "mat": 1, "shadow":  0.25, "base_rgb": "lit:10" },
+      "11": { "mat": 1, "shadow":  0.70, "base_rgb": "lit:10" }
+    }
+  },
+  "anatomy_notes": ["Mitosis-stage Psychic Pokémon with a divided pale-green inner body, floating top cell, red diamond mouth, and black eyes inside a green translucent gel shell."]
+}

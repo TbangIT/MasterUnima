@@ -1,0 +1,45 @@
+{
+  "species": "palpitoad",
+  "display_name": "Palpitoad",
+  "monsno": 536,
+  "dae_rel": "palpitoad/536.glb",
+  "img_prefix": "pm0536_00_",
+  "include_geos": [
+    "Object_0",
+    "Object_1",
+    "Object_2"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 16.0,
+    "elevation_deg": 20.0
+  },
+  "camera_back": {
+    "azimuth_deg": -132.0,
+    "elevation_deg": 4.0
+  },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "2": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:3" },
+      "3": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:3" },
+      "4": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "5": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "6": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:6" },
+      "7": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:6" },
+      "8": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "9": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:10" },
+      "10": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:10" },
+      "11": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:12" },
+      "12": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:12" },
+      "13": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:14" },
+      "14": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:14" },
+      "15": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Bipedal blue amphibious toad with cyan vibrating bulbs ringed in dark grey, a peach belly and snout, and a white flat tail."
+  ]
+}

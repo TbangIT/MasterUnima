@@ -1,0 +1,41 @@
+{
+  "species": "tynamo",
+  "display_name": "Tynamo",
+  "monsno": 602,
+  "dae_rel": "tynamo/602.glb",
+  "img_prefix": "pm0602_00_",
+  "include_geos": [
+    "Object_0",
+    "Object_1",
+    "Object_2"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 48,
+    "elevation_deg": 4
+  },
+  "camera_back": {
+    "azimuth_deg": -132,
+    "elevation_deg": 4
+  },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "5": { "mat": 5, "shadow": 0.0, "base_rgb": "palette" },
+      "6": { "mat": 5, "shadow": 0.0, "base_rgb": "palette" },
+      "7": { "mat": 1, "shadow": 0.50, "base_rgb": "lit:8" },
+      "8": { "mat": 1, "shadow": 0.25, "base_rgb": "palette" },
+      "9": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "10": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "11": { "mat": 1, "shadow": -0.35, "base_rgb": "lit:10" },
+      "12": { "mat": 1, "shadow": -0.60, "base_rgb": "lit:10" },
+      "13": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "14": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "15": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Small white translucent electric fish with undulating dorsal/ventral fins, a yellow lateral zigzag organ, black oval eyes, and an orange-red cross-shaped mouth."
+  ]
+}

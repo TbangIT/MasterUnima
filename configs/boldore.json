@@ -1,0 +1,40 @@
+{
+  "species": "boldore",
+  "display_name": "Boldore",
+  "monsno": 525,
+  "dae_rel": "boldore/525.glb",
+  "img_prefix": "pm0525_00_",
+  "include_geos": [
+    "Object_0",
+    "Object_1"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 12,
+    "elevation_deg": 20
+  },
+  "camera_back": {
+    "azimuth_deg": -160,
+    "elevation_deg": 20
+  },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 2, "shadow": 0.45, "base_rgb": "lit:1" },
+      "2": { "mat": 2, "shadow": -0.45, "base_rgb": "lit:1" },
+      "3": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "4": { "mat": 2, "shadow": 0.45, "base_rgb": "lit:4" },
+      "5": { "mat": 2, "shadow": -0.40, "base_rgb": "lit:4" },
+      "6": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "7": { "mat": 2, "shadow": 0.45, "base_rgb": "lit:7" },
+      "8": { "mat": 2, "shadow": -0.45, "base_rgb": "lit:7" },
+      "9": { "mat": 2, "shadow": -0.75, "base_rgb": "lit:7" },
+      "10": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "11": { "mat": 2, "shadow": -0.70, "base_rgb": "lit:4" }
+    }
+  },
+  "anatomy_notes": [
+    "Stout blue rocky quadruped with jagged orange-red energy crystals protruding from its back, front, and feet, and two triangular yellow eyes."
+  ]
+}

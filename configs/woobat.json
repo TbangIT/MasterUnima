@@ -1,0 +1,43 @@
+{
+  "species": "woobat",
+  "display_name": "Woobat",
+  "monsno": 527,
+  "dae_rel": "woobat/527.glb",
+  "img_prefix": "pm0527_00_",
+  "include_geos": [
+    "Mesh_3__BodyDodo_Hair_-Mesh"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 40,
+    "elevation_deg": 4
+  },
+  "camera_back": {
+    "azimuth_deg": -140,
+    "elevation_deg": 4
+  },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:1" },
+      "2": { "mat": 1, "shadow": -0.50, "base_rgb": "lit:1" },
+      "3": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "4": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "5": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:5" },
+      "6": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:5" },
+      "7": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "8": { "mat": 1, "shadow": -0.60, "base_rgb": "palette" },
+      "9": { "mat": 1, "shadow": 0.0, "base_rgb": "palette" },
+      "10": { "mat": 1, "shadow": -0.20, "base_rgb": "lit:1" },
+      "11": { "mat": 3, "shadow": 0.45, "base_rgb": "lit:11" },
+      "12": { "mat": 3, "shadow": -0.45, "base_rgb": "lit:11" },
+      "13": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:13" },
+      "14": { "mat": 1, "shadow": -0.50, "base_rgb": "lit:13" },
+      "15": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Small round fluffy light-blue bat with a pink pig-like nose featuring a heart-shaped nostril, a single white fang in an open red mouth, and dark charcoal bat wings."
+  ]
+}

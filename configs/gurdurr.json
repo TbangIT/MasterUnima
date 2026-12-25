@@ -1,0 +1,34 @@
+{
+  "species": "gurdurr",
+  "display_name": "Gurdurr",
+  "monsno": 533,
+  "dae_rel": "gurdurr/533.glb",
+  "img_prefix": "pm0533_00_",
+  "include_geos": ["Object_0", "Object_1", "Object_2"],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 48, "elevation_deg": 4 },
+  "camera_back": { "azimuth_deg": -132, "elevation_deg": 4 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1":  { "mat": 6, "shadow":  0.00, "base_rgb": "palette" },
+      "2":  { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "3":  { "mat": 1, "shadow": -0.45, "base_rgb": "lit:4" },
+      "4":  { "mat": 1, "shadow":  0.45, "base_rgb": "palette" },
+      "5":  { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "6":  { "mat": 1, "shadow": -0.45, "base_rgb": "lit:7" },
+      "7":  { "mat": 1, "shadow":  0.45, "base_rgb": "palette" },
+      "9":  { "mat": 4, "shadow":  0.00, "base_rgb": "palette" },
+      "10": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "11": { "mat": 2, "shadow": -0.45, "base_rgb": "lit:12" },
+      "12": { "mat": 2, "shadow":  0.45, "base_rgb": "palette" },
+      "13": { "mat": 2, "shadow":  0.75, "base_rgb": "lit:12" },
+      "14": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:15" },
+      "15": { "mat": 1, "shadow":  0.45, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Muscular humanoid with pale gray-tan skin, bulging pink-purple shoulder bands and vein markings, a round red nose, and a heavy red-painted steel I-beam girder hoisted overhead."
+  ]
+}

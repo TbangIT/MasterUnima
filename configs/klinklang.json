@@ -1,0 +1,44 @@
+{
+  "species": "klinklang",
+  "display_name": "Klinklang",
+  "monsno": 601,
+  "dae_rel": "klinklang/601.glb",
+  "img_prefix": "pm0601_00_",
+  "include_geos": [
+    "mesh0_006_pm0601_00_BodyA1-material_0",
+    "mesh1_001_pm0601_00_BodyB1-material_0"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 28,
+    "elevation_deg": 20
+  },
+  "camera_back": {
+    "azimuth_deg": -148,
+    "elevation_deg": 12
+  },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "2": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "3": { "mat": 2, "shadow": 0.45, "base_rgb": "palette" },
+      "4": { "mat": 2, "shadow": 0.45, "base_rgb": "palette" },
+      "5": { "mat": 2, "shadow": -0.55, "base_rgb": "lit:4" },
+      "6": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "7": { "mat": 2, "shadow": 0.35, "base_rgb": "palette" },
+      "8": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "9": { "mat": 2, "shadow": 0.45, "base_rgb": "palette" },
+      "10": { "mat": 2, "shadow": 0.45, "base_rgb": "palette" },
+      "11": { "mat": 2, "shadow": -0.40, "base_rgb": "lit:10" },
+      "12": { "mat": 2, "shadow": -0.75, "base_rgb": "lit:10" },
+      "13": { "mat": 2, "shadow": -0.50, "base_rgb": "lit:3" },
+      "14": { "mat": 2, "shadow": -0.50, "base_rgb": "lit:9" },
+      "15": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Interlocking steel gears encircled by a spiked silver ring, featuring a cyan central hub and a lower horizontal gear with a red core."
+  ]
+}

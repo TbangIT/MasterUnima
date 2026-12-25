@@ -1,0 +1,41 @@
+{
+  "species": "minccino",
+  "display_name": "Minccino",
+  "monsno": 572,
+  "dae_rel": "minccino/572.glb",
+  "img_prefix": "pm0572_00_",
+  "include_geos": [
+    "mesh_0_pm0572_00_Skin_VisualMaterial0_0",
+    "mesh_1_pm0572_00_Skin_VisualMaterial10_0",
+    "mesh_2_pm0572_00_Skin_VisualMaterial20_0",
+    "mesh_3_pm0572_00_Skin_VisualMaterial30_0",
+    "mesh_4_pm0572_00_Skin_VisualMaterial40_0"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 44,
+    "elevation_deg": 12
+  },
+  "camera_back": {
+    "azimuth_deg": -144,
+    "elevation_deg": 4
+  },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "2": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "3": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:2" },
+      "4": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "5": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "6": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:5" },
+      "7": { "mat": 1, "shadow": -0.75, "base_rgb": "lit:5" },
+      "14": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:15" },
+      "15": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Minccino is a small chinchilla with warm light-grey fur, large rounded ears with pink-red interiors and white tips, a fluffy white-tipped tail, and dark brown-black eyes."
+  ]
+}

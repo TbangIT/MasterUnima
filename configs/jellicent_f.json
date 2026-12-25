@@ -1,0 +1,39 @@
+{
+  "species": "jellicent_f",
+  "display_name": "Jellicent (F)",
+  "monsno": 593,
+  "female": true,
+  "dae_rel": "jellicent_f/593_f.glb",
+  "img_prefix": "pm0593_00_f_",
+  "include_geos": [
+    "Object_0",
+    "Object_1"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 12.0,
+    "elevation_deg": 4.0
+  },
+  "camera_back": {
+    "azimuth_deg": -156.0,
+    "elevation_deg": 4.0
+  },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1":  { "mat": 4, "shadow": 0.0,   "base_rgb": "palette" },
+      "2":  { "mat": 1, "shadow": 0.48,  "base_rgb": "lit:2" },
+      "3":  { "mat": 1, "shadow": -0.48, "base_rgb": "lit:2" },
+      "4":  { "mat": 1, "shadow": -0.48, "base_rgb": "lit:6" },
+      "5":  { "mat": 4, "shadow": 0.0,   "base_rgb": "palette" },
+      "6":  { "mat": 1, "shadow": 0.48,  "base_rgb": "lit:6" },
+      "7":  { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "13": { "mat": 4, "shadow": 0.0,   "base_rgb": "palette" },
+      "15": { "mat": 6, "shadow": 0.0,   "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Female pink royal jellyfish with voluminous pale-pink ruffled collar and crown, bright pink head and ribbon arms, heart-shaped red mouth, and blue eyes."
+  ]
+}

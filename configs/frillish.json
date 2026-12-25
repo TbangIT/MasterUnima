@@ -1,0 +1,38 @@
+{
+  "species": "frillish",
+  "display_name": "Frillish",
+  "monsno": 592,
+  "dae_rel": "frillish/592.glb",
+  "img_prefix": "pm0592_00_",
+  "include_geos": [
+    "Object_0",
+    "Object_1"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 36,
+    "elevation_deg": 4
+  },
+  "camera_back": {
+    "azimuth_deg": -136,
+    "elevation_deg": 4
+  },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "7": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "8": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "9": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "10": { "mat": 1, "shadow": 0.75, "base_rgb": "lit:13" },
+      "11": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:11" },
+      "12": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:11" },
+      "13": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:13" },
+      "14": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:13" },
+      "15": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Floating light-blue jellyfish Pokemon with a pale ice-white crown and neck ruff, flowing ribbon-like arms and tentacles, blue-ringed red eyes, and a small frowning blue mouth."
+  ]
+}

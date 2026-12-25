@@ -1,0 +1,44 @@
+{
+  "species": "archeops",
+  "display_name": "Archeops",
+  "monsno": 567,
+  "dae_rel": "archeops/567.glb",
+  "img_prefix": "pm0567_00_",
+  "include_geos": [
+    "Object_0",
+    "Object_2"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 24,
+    "elevation_deg": 20
+  },
+  "camera_back": {
+    "azimuth_deg": -156,
+    "elevation_deg": 20
+  },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "2": { "mat": 3, "shadow": -0.45, "base_rgb": "lit:3" },
+      "3": { "mat": 3, "shadow": 0.35, "base_rgb": "lit:3" },
+      "4": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "5": { "mat": 1, "shadow": -0.50, "base_rgb": "palette" },
+      "6": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:6" },
+      "7": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:6" },
+      "8": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "9": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:9" },
+      "10": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:9" },
+      "11": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "12": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:12" },
+      "13": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:12" },
+      "14": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:14" },
+      "15": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:14" }
+    }
+  },
+  "anatomy_notes": [
+    "Colorful prehistoric bird-dinosaur with red scaly head and tail, teal crest and leg cuffs, yellow body plumage, and long blue wing and tail feathers."
+  ]
+}

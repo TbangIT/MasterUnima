@@ -1,0 +1,30 @@
+{
+  "species": "musharna",
+  "display_name": "Musharna",
+  "monsno": 518,
+  "dae_rel": "musharna/518.glb",
+  "img_prefix": "pm0518_00_",
+  "include_geos": ["Object_0", "Object_1"],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 40, "elevation_deg": 20 },
+  "camera_back": { "azimuth_deg": -160, "elevation_deg": 4 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "2": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "4": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "5": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:4" },
+      "6": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "7": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "8": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:7" },
+      "9": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "10": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "11": { "mat": 1, "shadow": -0.40, "base_rgb": "lit:10" },
+      "12": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "13": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": ["Floating sleeping tapir with pale pink face and belly, lavender upper body, closed eyes, and a curling plume of magenta dream mist."]
+}

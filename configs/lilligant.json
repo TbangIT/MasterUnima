@@ -1,0 +1,35 @@
+{
+  "species": "lilligant",
+  "display_name": "Lilligant",
+  "monsno": 549,
+  "dae_rel": "lilligant/549.glb",
+  "img_prefix": "pm0549_00_",
+  "include_geos": ["Lilligant"],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 12.0, "elevation_deg": 20.0 },
+  "camera_back": { "azimuth_deg": -160.0, "elevation_deg": 20.0 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "2": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:3" },
+      "3": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "4": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "5": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:4" },
+      "6": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "7": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "8": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:7" },
+      "9": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "10": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "11": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:10" },
+      "12": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "13": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "14": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:13" },
+      "15": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Floral bulb-dressed Grass-type with light-green skirt, dark-green leaves, white face, yellow collar/crown/feet, and spotted red-orange head flower."
+  ]
+}

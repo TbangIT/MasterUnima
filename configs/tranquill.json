@@ -1,0 +1,38 @@
+{
+  "species": "tranquill",
+  "display_name": "Tranquill",
+  "monsno": 520,
+  "dae_rel": "tranquill/520.glb",
+  "img_prefix": "pm0520_00_",
+  "include_geos": [
+    "Object_0",
+    "Object_1"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 24, "elevation_deg": 4 },
+  "camera_back": { "azimuth_deg": -160, "elevation_deg": 4 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1":  { "mat": 1, "shadow": 0.45,  "base_rgb": "lit:1" },
+      "2":  { "mat": 1, "shadow": 0.45,  "base_rgb": "lit:2" },
+      "3":  { "mat": 1, "shadow": -0.45, "base_rgb": "lit:2" },
+      "4":  { "mat": 1, "shadow": 0.45,  "base_rgb": "lit:4" },
+      "5":  { "mat": 1, "shadow": -0.40, "base_rgb": "lit:1" },
+      "6":  { "mat": 1, "shadow": -0.50, "base_rgb": "lit:4" },
+      "7":  { "mat": 1, "shadow": 0.45,  "base_rgb": "lit:7" },
+      "8":  { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "9":  { "mat": 3, "shadow": 0.35,  "base_rgb": "palette" },
+      "10": { "mat": 1, "shadow": -0.20, "base_rgb": "lit:2" },
+      "11": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "12": { "mat": 1, "shadow": 0.45,  "base_rgb": "lit:12" },
+      "13": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:12" },
+      "14": { "mat": 4, "shadow": 0.0,   "base_rgb": "palette" },
+      "15": { "mat": 6, "shadow": 0.0,   "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Medium-sized gray and charcoal pigeon Pokemon with a dark head crest and neck ruff, magenta forehead mask, hooked yellow beak, white wing/chest patches, and pink feet."
+  ]
+}

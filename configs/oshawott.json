@@ -1,0 +1,44 @@
+{
+  "species": "oshawott",
+  "display_name": "Oshawott",
+  "monsno": 501,
+  "dae_rel": "oshawott/Oshawott/Oshawott.dae",
+  "img_prefix": "pm0501_00_",
+  "include_geos": [
+    "pm0501_00_Skin_7_0",
+    "pm0501_00_Skin_6_0",
+    "pm0501_00_Skin_5_0",
+    "pm0501_00_Skin_4_0",
+    "pm0501_00_Skin_3_0",
+    "pm0501_00_Skin_2_0",
+    "pm0501_00_Skin_1_0",
+    "pm0501_00_Skin_0_0"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 32.0, "elevation_deg": 12.0 },
+  "camera_back": { "azimuth_deg": -156.0, "elevation_deg": 20.0 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1":  { "mat": 1, "shadow":  0.45, "base_rgb": "lit:1" },
+      "2":  { "mat": 1, "shadow": -0.45, "base_rgb": "lit:1" },
+      "3":  { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "4":  { "mat": 2, "shadow":  0.45, "base_rgb": "lit:4" },
+      "5":  { "mat": 1, "shadow":  0.00, "base_rgb": "palette" },
+      "6":  { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "7":  { "mat": 1, "shadow": -0.75, "base_rgb": "lit:8" },
+      "8":  { "mat": 1, "shadow":  0.45, "base_rgb": "lit:8" },
+      "9":  { "mat": 1, "shadow": -0.45, "base_rgb": "lit:8" },
+      "10": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "11": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "12": { "mat": 1, "shadow":  0.45, "base_rgb": "lit:12" },
+      "13": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:12" },
+      "14": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "15": { "mat": 6, "shadow":  0.00, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Small sea otter with white head and arms, brown oval nose, freckles, teal torso with cream scalchop shell, and dark blue ears, feet, and flat tail."
+  ]
+}

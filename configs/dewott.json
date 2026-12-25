@@ -1,0 +1,42 @@
+{
+  "species": "dewott",
+  "display_name": "Dewott",
+  "monsno": 502,
+  "dae_rel": "dewott/Dewott/Dewott.dae",
+  "img_prefix": "pm0502_00_",
+  "include_geos": [
+    "pm0502_00_Skin_5_0",
+    "pm0502_00_Skin_4_1",
+    "pm0502_00_Skin_4_0",
+    "pm0502_00_Skin_3_0",
+    "pm0502_00_Skin_2_0",
+    "pm0502_00_Skin_1_0",
+    "pm0502_00_Skin_0_0"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 24.0, "elevation_deg": 20.0 },
+  "camera_back": { "azimuth_deg": -152.0, "elevation_deg": 4.0 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1":  { "mat": 1, "shadow":  0.45, "base_rgb": "lit:1" },
+      "2":  { "mat": 1, "shadow": -0.45, "base_rgb": "lit:1" },
+      "3":  { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "4":  { "mat": 2, "shadow":  0.45, "base_rgb": "lit:4" },
+      "5":  { "mat": 2, "shadow": -0.45, "base_rgb": "lit:4" },
+      "6":  { "mat": 1, "shadow":  0.00, "base_rgb": "palette" },
+      "7":  { "mat": 1, "shadow": -0.45, "base_rgb": "lit:6" },
+      "8":  { "mat": 1, "shadow":  0.45, "base_rgb": "lit:8" },
+      "9":  { "mat": 1, "shadow": -0.45, "base_rgb": "lit:8" },
+      "10": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "11": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:14" },
+      "12": { "mat": 4, "shadow":  0.00, "base_rgb": "palette" },
+      "14": { "mat": 1, "shadow":  0.45, "base_rgb": "lit:14" },
+      "15": { "mat": 6, "shadow":  0.00, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Sleek bipedal sea otter with cyan-teal fur, white whiskers, red nose, dark blue pleated waist skirt holding two cream scalchop shells, and dark charcoal ears, paws, feet, and flat tail."
+  ]
+}

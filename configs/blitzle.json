@@ -1,0 +1,37 @@
+{
+  "species": "blitzle",
+  "display_name": "Blitzle",
+  "monsno": 522,
+  "dae_rel": "blitzle/522.glb",
+  "img_prefix": "pm0522_00_",
+  "include_geos": [
+    "Object_0",
+    "Object_1",
+    "Object_2"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 48, "elevation_deg": 4 },
+  "camera_back": { "azimuth_deg": -124, "elevation_deg": 4 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1":  { "mat": 6, "shadow": 0.0,   "base_rgb": "palette" },
+      "2":  { "mat": 1, "shadow": -0.75, "base_rgb": "lit:4" },
+      "3":  { "mat": 1, "shadow": -0.45, "base_rgb": "lit:4" },
+      "4":  { "mat": 1, "shadow": 0.45,  "base_rgb": "lit:4" },
+      "5":  { "mat": 4, "shadow": 0.0,   "base_rgb": "palette" },
+      "6":  { "mat": 4, "shadow": 0.0,   "base_rgb": "palette" },
+      "7":  { "mat": 4, "shadow": 0.0,   "base_rgb": "palette" },
+      "8":  { "mat": 4, "shadow": 0.0,   "base_rgb": "palette" },
+      "11": { "mat": 1, "shadow": 0.0,   "base_rgb": "palette" },
+      "12": { "mat": 1, "shadow": -0.80, "base_rgb": "lit:15" },
+      "13": { "mat": 1, "shadow": -0.65, "base_rgb": "lit:15" },
+      "14": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:15" },
+      "15": { "mat": 1, "shadow": 0.45,  "base_rgb": "lit:15" }
+    }
+  },
+  "anatomy_notes": [
+    "Small dark-charcoal electric zebra foal with jagged white lightning-bolt mane and white stripes, dark muzzle and hooves, cyan inner ears, and bright yellow-and-blue eyes."
+  ]
+}

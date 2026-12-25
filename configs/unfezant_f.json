@@ -1,0 +1,40 @@
+{
+  "species": "unfezant_f",
+  "display_name": "Unfezant (F)",
+  "monsno": 521,
+  "female": true,
+  "dae_rel": "unfezant_f/521_f.glb",
+  "img_prefix": "pm0521_00_f_",
+  "include_geos": [
+    "kenhorou_f_00_0_0",
+    "kenhorou_f_00_1_0"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 24.0,
+    "elevation_deg": 4.0
+  },
+  "camera_back": {
+    "azimuth_deg": -160.0,
+    "elevation_deg": 4.0
+  },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1":  { "mat": 1, "shadow": 0.45,  "base_rgb": "lit:1" },
+      "2":  { "mat": 1, "shadow": -0.45, "base_rgb": "lit:1" },
+      "3":  { "mat": 6, "shadow": -0.65, "base_rgb": "palette" },
+      "4":  { "mat": 1, "shadow": 0.45,  "base_rgb": "lit:4" },
+      "5":  { "mat": 1, "shadow": -0.55, "base_rgb": "lit:4" },
+      "8":  { "mat": 3, "shadow": 0.35,  "base_rgb": "palette" },
+      "9":  { "mat": 1, "shadow": 0.48,  "base_rgb": "lit:9" },
+      "10": { "mat": 1, "shadow": -0.50, "base_rgb": "lit:9" },
+      "11": { "mat": 4, "shadow": 0.0,   "base_rgb": "palette" },
+      "15": { "mat": 6, "shadow": 0.0,   "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Female pheasant-like bird with dark slate head/neck, warm-brown belly plumage, light-grey striped wings/tail, yellow beak and eyes, and small head crest."
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "species": "swadloon",
+  "display_name": "Swadloon",
+  "monsno": 541,
+  "dae_rel": "swadloon/541.glb",
+  "img_prefix": "pm0541_00_",
+  "include_geos": [
+    "Object_0"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 24,
+    "elevation_deg": 4
+  },
+  "camera_back": {
+    "azimuth_deg": -160,
+    "elevation_deg": 20
+  },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:1" },
+      "2": { "mat": 1, "shadow": -0.55, "base_rgb": "lit:1" },
+      "3": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "5": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "6": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:6" },
+      "7": { "mat": 1, "shadow": -0.55, "base_rgb": "lit:6" },
+      "8": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "9": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "11": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "12": { "mat": 1, "shadow": -0.50, "base_rgb": "lit:14" },
+      "13": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "14": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:14" },
+      "15": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Round cocoon Pokémon wrapped in a bright yellow-green leaf cloak with dark teal-green inner leaf tufts and a grumpy yellow face peeking out."
+  ]
+}

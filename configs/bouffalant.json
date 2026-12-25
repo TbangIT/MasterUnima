@@ -1,0 +1,35 @@
+{
+  "species": "bouffalant",
+  "display_name": "Bouffalant",
+  "monsno": 626,
+  "dae_rel": "bouffalant/626.glb",
+  "img_prefix": "pm0626_00_",
+  "include_geos": ["Object_0", "Object_1"],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 40, "elevation_deg": 12 },
+  "camera_back": { "azimuth_deg": -140, "elevation_deg": 4 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 2, "shadow": 0.80, "base_rgb": "lit:6" },
+      "2": { "mat": 2, "shadow": 0.45, "base_rgb": "lit:2" },
+      "3": { "mat": 2, "shadow": -0.45, "base_rgb": "lit:2" },
+      "4": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "5": { "mat": 2, "shadow": 0.45, "base_rgb": "lit:5" },
+      "6": { "mat": 2, "shadow": 0.45, "base_rgb": "lit:6" },
+      "7": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "8": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:8" },
+      "9": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:8" },
+      "10": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:14" },
+      "11": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:11" },
+      "12": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:11" },
+      "13": { "mat": 2, "shadow": -0.45, "base_rgb": "lit:5" },
+      "14": { "mat": 1, "shadow": 0.45, "base_rgb": "lit:14" },
+      "15": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Stout brown bison Pokemon with a large dark-brown afro mane, cream horns adorned with gold rings, gray snout and hooves, and yellow eyes."
+  ]
+}

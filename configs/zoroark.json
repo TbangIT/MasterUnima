@@ -1,0 +1,42 @@
+{
+  "species": "zoroark",
+  "display_name": "Zoroark",
+  "monsno": 571,
+  "dae_rel": "zoroark/571.glb",
+  "img_prefix": "pm0571_00_",
+  "include_geos": [
+    "Zoroark"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": {
+    "azimuth_deg": 20,
+    "elevation_deg": 12
+  },
+  "camera_back": {
+    "azimuth_deg": -140,
+    "elevation_deg": 12
+  },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 1, "shadow": 0.70, "base_rgb": "lit:2" },
+      "2": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "3": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:2" },
+      "4": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "5": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "6": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:5" },
+      "7": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "8": { "mat": 1, "shadow": 0.70, "base_rgb": "lit:9" },
+      "9": { "mat": 1, "shadow": 0.45, "base_rgb": "palette" },
+      "10": { "mat": 1, "shadow": -0.45, "base_rgb": "lit:9" },
+      "11": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "12": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "13": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "15": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Zoroark is a bipedal slate-grey fox with a voluminous crimson-and-black mane bound by a teal bead, dark blue-black ruff and spiky hair tips, crimson claws, and teal eyes."
+  ]
+}

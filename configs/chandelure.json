@@ -1,0 +1,30 @@
+{
+  "species": "chandelure",
+  "display_name": "Chandelure",
+  "monsno": 609,
+  "dae_rel": "chandelure/609.glb",
+  "img_prefix": "pm0609_00_",
+  "include_geos": ["Object_0", "Object_1", "Object_2"],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 48, "elevation_deg": 20 },
+  "camera_back": { "azimuth_deg": -124, "elevation_deg": 20 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "2": { "mat": 2, "shadow": -0.25, "base_rgb": "palette" },
+      "3": { "mat": 2, "shadow": 0.55, "base_rgb": "lit:4" },
+      "4": { "mat": 2, "shadow": 0.35, "base_rgb": "palette" },
+      "5": { "mat": 2, "shadow": -0.50, "base_rgb": "lit:4" },
+      "6": { "mat": 2, "shadow": 0.45, "base_rgb": "lit:2" },
+      "7": { "mat": 5, "shadow": 0.0, "base_rgb": "palette" },
+      "8": { "mat": 5, "shadow": 0.0, "base_rgb": "palette" },
+      "9": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "11": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Floating black wrought-iron chandelier ghost with a pale glass striped spherical head, glowing yellow eyes, and vivid purple emissive flames."
+  ]
+}

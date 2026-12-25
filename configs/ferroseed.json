@@ -1,0 +1,35 @@
+{
+  "species": "ferroseed",
+  "display_name": "Ferroseed",
+  "monsno": 597,
+  "dae_rel": "ferroseed/597.glb",
+  "img_prefix": "pm0597_00_",
+  "include_geos": [
+    "Object_0",
+    "Object_1"
+  ],
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 28, "elevation_deg": 20 },
+  "camera_back": { "azimuth_deg": -152, "elevation_deg": 20 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "1":  { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "2":  { "mat": 2, "shadow": 0.80, "base_rgb": "lit:3" },
+      "3":  { "mat": 2, "shadow": 0.45, "base_rgb": "palette" },
+      "4":  { "mat": 2, "shadow": -0.45, "base_rgb": "lit:3" },
+      "5":  { "mat": 2, "shadow": -0.25, "base_rgb": "palette" },
+      "6":  { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "8":  { "mat": 2, "shadow": 0.45, "base_rgb": "palette" },
+      "9":  { "mat": 2, "shadow": -0.45, "base_rgb": "lit:8" },
+      "10": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "11": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "12": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
+      "13": { "mat": 2, "shadow": 0.65, "base_rgb": "lit:3" }
+    }
+  },
+  "anatomy_notes": [
+    "Spherical metallic seed Pokémon with grey steel shell, dark grey horizontal bands and rivet dimples, green thorns, and yellow eyes with green rims."
+  ]
+}

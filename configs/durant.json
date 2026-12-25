@@ -1,0 +1,29 @@
+{
+  "species": "durant",
+  "display_name": "Durant",
+  "monsno": 632,
+  "dae_rel": "durant/632.glb",
+  "img_prefix": "pm0632_00_",
+  "include_geos": null,
+  "camera_mode": "auto",
+  "pose_mode": "auto",
+  "camera_front": { "azimuth_deg": 24.0, "elevation_deg": 4.0 },
+  "camera_back": { "azimuth_deg": -152.0, "elevation_deg": 4.0 },
+  "deshade": {
+    "mode": "declarative",
+    "entries": {
+      "6":  { "mat": 4, "shadow":  0.00, "base_rgb": "palette" },
+      "7":  { "mat": 4, "shadow":  0.00, "base_rgb": "palette" },
+      "9":  { "mat": 2, "shadow":  0.50, "base_rgb": "lit:9" },
+      "10": { "mat": 2, "shadow": -0.40, "base_rgb": "lit:9" },
+      "11": { "mat": 2, "shadow":  0.45, "base_rgb": "lit:11" },
+      "12": { "mat": 2, "shadow": -0.30, "base_rgb": "lit:11" },
+      "13": { "mat": 2, "shadow": -0.55, "base_rgb": "lit:11" },
+      "14": { "mat": 6, "shadow": -0.70, "base_rgb": "palette" },
+      "15": { "mat": 6, "shadow":  0.00, "base_rgb": "palette" }
+    }
+  },
+  "anatomy_notes": [
+    "Steel-armored ant Pokemon with bright silver-gray armored head, mandibles, thorax, and front abdomen, darker gunmetal rear abdomen and jointed legs, and red eyes."
+  ]
+}
