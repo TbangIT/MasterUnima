@@ -11,6 +11,7 @@ MasterUnima is a self-contained, zero-Blender, deterministic sprite remastering 
 - **156 / 156 Unova (Gen 5) base species** (`#494 Victini` → `#649 Genesect`)
 - **3 / 3 female gender variants** (`#521 Unfezant (F)`, `#592 Frillish (F)`, `#593 Jellicent (F)`)
 - **160 declarative configs** (`159` Gen 5 + `charizard.json` reference) → **320 `.esr` binary packs** (Front & Back)
+- **Full National Dex Roadmap (Gen 1–5)**: Gen 5 is the first completed milestone; the toolkit, auto-downloader (`Pokemon-3D-api/assets`), and pipeline natively support converting **all Pokémon present in Pokémon Black & White (`#001 Bulbasaur` → `#649 Genesect`)**, including gender variants.
 - **Zero-Blender, deterministic pipeline** with automated numeric verification gates (`static_IoU`, unit normals, `Nz >= 0.30`, `AO ∈ [0.35, 1.0]`, `seamless_false_splits == 0`, `same_color_diff_material_seams == 0`, `100%` atlas coverage, `node --check`)
 
 ---
