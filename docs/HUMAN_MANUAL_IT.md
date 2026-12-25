@@ -50,6 +50,9 @@ Per illuminare uno sprite 2D in modo credibile come se avesse vero volume 3D, al
 
 **L'idea centrale di MasterUnima** è fondere il meglio di entrambi i mondi: **usare il modello 3D del 3DS come "consulente anatomico" messo in posa automaticamente**, correggere in modo automatico le differenze di posa e prospettiva, e **ancorare comunque ogni singola normale e ombra alla verità assoluta dei pixel 2D originali** — protetti da reti di sicurezza matematiche se il 3D diverge.
 
+![Galleria Unima (Gen 5): risultati end-to-end su 8 Pokémon iconici](images/12_gen5_showcase_gallery.png)
+*Risultato end-to-end su 8 specie iconiche di Unima (Victini, Zoroark, Chandelure, Haxorus, Hydreigon, Volcarona, Reshiram, Genesect): dallo sprite Vanilla BW piatto alla Normal Map V4 fino al relighting dinamico Day, Sunset e Night.*
+
 ---
 
 ## 2. Glossario Completo di Tutte le Sigle e Termini
@@ -137,6 +140,12 @@ Nei primi prototipi ogni nuovo Pokémon richiedeva script Python dedicati e lung
 ### Perché `atlas_coords.npy` è essenziale
 Alla fine della pipeline, Normal Map, AO e Albedo de-shaded vengono ricopiati 1:1 indietro nell'Atlas `256×128` tramite `atlas_coords.npy`, garantendo **copertura `atlas = 100%`** e compatibilità immediata con il motore di animazione MCSS live di Eidos.
 
+![Stage 1: Estrazione MCSS esatta su Samurott #503](images/01_stage1_mcss_extraction.png)
+*Estrazione MCSS allo Stage 1 su Samurott (`#503`): texture atlas NCGR `256×128` grezza (sinistra) → layer `part_id` MCSS in ordine di disegno (centro) → sprite da battaglia riassemblato esattamente al Frame 0 (destra).*
+
+![Confronto varianti di genere: Unfezant e Jellicent (M/F)](images/11_gender_variants_comparison.png)
+*Estrazione nativa delle varianti femminili (`--female` / slot NARC `+1/+3` front, `+10/+12` back) con modelli 3D `-M.glb`/`-F.glb` su `#521 Unfezant (M/F)` e `#593 Jellicent (M/F)` tra Vanilla, Normal V4, Day, Sunset e Night.*
+
 ---
 
 ## 5. Stage 2 — Dal Modello 3D (`.glb` Draco / `.DAE`) alla Guida Quasi-Ortografica (`Step A`, `Step A0` & `Step B Hybrid`)
@@ -163,6 +172,9 @@ Le camere prospettiche standard (`fov ≈ 35°–50°`) deformano le parti vicin
 - **Step A0 (`recover_global_orientation`)**: si attiva **solo** quando lo Step A canonico segnala `POSE_MISMATCH = YES` (`0 ms` di overhead sui modelli già dritti). Valuta tutti i **24 orientamenti ortogonali multipli di 90°** congiuntamente su Front + Back e accetta `R_root` solo se l'IoU media congiunta migliora di `>= +0.10` E la loss congiunta migliora di `>= 0.50` (evitando falsi ribaltamenti su modelli già dritti con coda lunga come Liepard).
 - **Trigger `POSE_MISMATCH`**: attiva lo Step B **se e solo se** `|log(aspect_3d / aspect_2d)| > 0.45` OPPURE `fg_cov < 0.08` OPPURE `iou < 0.42` (dopo Step A0). Se il modello è già in posa, **lo Step B viene saltato in `0 ms`**.
 
+![Stage 2 Step A: Allineamento 3D Clay su Samurott #503](images/02_stage2_pose_check_stepA.png)
+*Verifica visiva dello Step A (`pose_check.png` su Samurott `#503`): `2D Front | 3D Front | 2D Back | 3D Back`. I render 3D quasi-ortografici (`fov=4°`) si agganciano con precisione alle silhouette 2D (`POSE_MISMATCH = NO`), saltando lo Step B in `0 ms`.*
+
 ### 5.4 `Step B Hybrid` — Risolutore Cinematico Progressivo a 6 Stadi (Front + Passaggio Back Dedicato)
 Nato dagli esperimenti iterativi su Serperior (dove l'ottimizzazione globale libera capovolgeva la testa e quella interamente mascherata attorcigliava la coda oltre `120°`), lo **Step B Hybrid** combina **ottimizzazione globale** per la spina dorsale con **isolamento mascherato** *solo* per i piccoli arti/creste.
 
@@ -173,6 +185,9 @@ Usando LBS scale-invariant nello spazio mondo Z-up ($R_{\text{cur}}^{-1} R_w R_{
 4. **Stage 4 — Base Coda Globale (`Tail1..mid`)**: avvolge la base della coda in Z e pitch X.
 5. **Stage 5 — Punta Coda Globale (`Tail_mid..end`, cap `±90°`)**: incurva la punta limitando la rotazione a `±90°` per impedire torsioni e normali invertite.
 6. **Stage 6 — Camera Sweep Finale + Passaggio Back Step B Dedicato**: riesegue Step A sul modello posato; se `back IoU < 0.42`, lancia un passaggio Step B dedicato alla vista back (`solved_ops_back` → `<specie>_clean_back.obj`, mantenuto solo se `IoU` migliora di `> +0.03`). Lo stato deterministico viene salvato in `out/model3d/<specie>/pose_camera_state.json`.
+
+![Stage 2 Step B Hybrid: Auto-Posing a 6 stadi su Serperior #497](images/03_stage2_stepB_autoposing_serperior.png)
+*Auto-posing zero-token Step B Hybrid su Serperior (`#497`): silhouette target 2D → serpente 3D dritto non posato → posa Front arrotolata automaticamente → passaggio Back dedicato alla diversa curva dello sprite posteriore di BW.*
 
 ---
 
@@ -202,6 +217,9 @@ In una palette BW a 16 colori, una stessa superficie fisica (es. la corazza ross
 ### Stima della Direzione della Luce Originale (`L_orig`)
 Regrediamo `shadow_map` sulle normali strutturali $\vec{N}_{\text{struct}} = \text{normalize}(0.65 \vec{N}_{3D} + 0.35 \vec{N}_{\text{dome}})$ ai minimi quadrati:
 $$\min_{\vec{a}, b} \sum_{p} \left( \vec{N}_{\text{struct}}(p) \cdot \vec{a} + b - s_{2D}(p) \right)^2 \implies \vec{L}_{\text{orig}} = \frac{\vec{a}}{\|\vec{a}\|}$$
+
+![Stage 3A/4 Debug Audit Strip su Samurott #503](images/04_stage3_deshade_audit_samurott.png)
+*Striscia di audit Stage 3A/4 (`debug_audit_strip.png` su Samurott `#503`, Front e Back): `Vanilla` → albedo piatto `De-Shaded` (colori NCLR `"lit:<idx>"` esatti) → mappa `Shadow` con segno → ripristino `Micro-Details` V4.*
 
 ---
 
@@ -234,6 +252,9 @@ $$\text{conf}_{3D} = \text{clip}\!\left(\frac{r_{3D,\text{sh}}}{0.20},\; 0,\; 1\
 - **AO Totale**:
   $$\text{occ}_{\text{total}} = \text{clip}\!\left(0.52\,\text{occ}_z + 0.36\,\text{occ}_{bw} + 0.24\,\text{occ}_{3D},\; 0,\; 0.65\right), \qquad \text{AO} = \text{clip}(1 - \text{occ}_{\text{total}},\; 0.35,\; 1.0)$$
 
+![Anatomia passo-passo di Normal Map e AO su Samurott #503](images/06_stage3_normal_ao_anatomy.png)
+*Costruzione dettagliata di Normal Map e AO (Samurott `#503`): 1. Vanilla → 2. Albedo De-Shaded → 3. Material ID (`organic`, `armor`, `claw`, `eye`, `outline`) → 4. Sub-Part fuse senza cuciture → 5. Normal Map V4 scolpita (volumi continui senza blur tra parti) → 6. Ambient Occlusion Step C → 7. Albedo con Micro-Dettagli → 8. Normal Atlas `256×128` rimappato per Eidos.*
+
 ---
 
 ## 8. Stage 4 — Preservazione Micro-Dettagli V4 (Contrasto Locale, Lineart 1–2 px, `eye_rim`)
@@ -244,6 +265,9 @@ La pixel art si regge su dettagli strutturali di 1–2 px (linee delle orecchie,
 1. **Step 1 — Contrasto Locale Relativo (`sh_nbr - sh_px >= 0.30`, `|ΔRGB| <= 12`)**: funziona identicamente su sprite a 2 toni e a 3 toni (midtone `-0.35`), incidendo vere valli di 1 px in `AO_v4` e micro-bevel opposti in `Normal_v4` con guardie anti-dither (`8-conn >= 2px` su corazza/occhi, `4-conn >= 2px` su organico).
 2. **Step 1b — Lineart Strutturale Profonda 1–2 px (`shadow <= -0.60`, `thin_frac >= 0.85`)**: preserva la vera lineart interna scura da 1–2 px con l'**85% del pigmento originale**, scartando le ombre ampie (`thin_frac < 0.85`).
 3. **Stage 4 `eye_rim`**: mantiene nitido il contorno di 1 px degli occhi esclusivamente in Stage 4 (mai in Stage 3a, dove frammenterebbe le normali del viso).
+
+![Stage 4 Preservazione Micro-Dettagli e Lineart su Emboar #500](images/05_stage3_deshade_audit_emboar.png)
+*Striscia di audit Stage 3/4 su Emboar (`#500`): le fiamme autoluminose (`mat=5`) restano brillanti mentre lo Step 1b preserva intatte le spirali dorate di 1–2 px e i bordi delle fiamme con l'85% del pigmento originale.*
 
 ---
 
@@ -268,6 +292,18 @@ Identico tra Python e JavaScript (nessun toggle manuale):
   - Riga 1: `1. Vanilla BW` | `2. 2D Sub-Parts` | `3. Normal Map` | `4. AO Map`
   - Riga 2: `5. Final Matched` | `6. Final Day (w=0.45)` | `7. Final Sunset (w=0.45)` | `8. Final Night (w=0.45)`
 - **Simulatore HTML5 (`demo/interactive_relight_demo.html`)**: orbita luce a 360° in tempo reale con preset (`Fixed`, `Day`, `Sunset`, `Night`, `Matched`), backlight rim automatico per $L_z < 0$, e blocco del trascinamento quando *"Show 3D Light Indicator"* è deselezionato.
+
+![Stage 5 Foglio Studio 2×4: Samurott #503 Front](images/07_stage5_studio_sheet_samurott_front.png)
+*Foglio Studio 2×4 — Samurott (`#503` Front): l'armatura a conchiglia (`mat=2`) riceve catchlight nitidi a 4 bande mentre pelliccia e pelle (`mat=1`) mantengono un cel-shading anime pulito a 3 bande su `Matched`, `Day`, `Sunset` e `Night`.*
+
+![Stage 5 Foglio Studio 2×4: Samurott #503 Back](images/08_stage5_studio_sheet_samurott_back.png)
+*Foglio Studio 2×4 — Samurott (`#503` Back): corazza dorsale smussata, solchi di 1–2 px preservati e illuminazione direzionale coerente con la vista Front.*
+
+![Stage 5 Foglio Studio 2×4: Emboar #500 Front](images/09_stage5_studio_sheet_emboar_front.png)
+*Foglio Studio 2×4 — Emboar (`#500` Front): il collare di fuoco emissivo (`mat=5`) rimane autoluminoso al 100% e proietta un rimbalzo caldo a bande cel su armatura e pelle anche in modalità `Night`.*
+
+![Stage 5 Foglio Studio 2×4: Serperior #497 Front](images/10_stage5_studio_sheet_serperior_front.png)
+*Foglio Studio 2×4 — Serperior (`#497` Front): la guida 3D arrotolata dallo Step B combinata con la continuità delle isole organiche scolpisce busto bicolore e coda come un unico volume tubolare continuo.*
 
 ---
 

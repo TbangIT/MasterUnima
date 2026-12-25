@@ -95,6 +95,9 @@ Packs all ready configs into `<monsno>[_f]_<front|back>.esr` binary files ready 
 - Records exact per-pixel back-projection `<view>_atlas_coords.npy` (`int16[H, W, 2]`) and draw order `<view>_part_id.npy`.
 - **Gate**: `static_IoU >= 0.85` (configurable via `min_static_iou`; logs `[WARN]` when `0.85 <= static_IoU < 0.96` for animated frame-0 sprites whose idle frame-0 differs slightly from the static 96×96 reference; `1.0000` for non-animated-offset sprites).
 
+![Stage 1 Reference Gate: Exact MCSS Extraction on Samurott #503](images/01_stage1_mcss_extraction.png)
+*Stage 1 visual reference (Samurott #503): raw `256×128` NCGR atlas → MCSS draw-order `part_id` layers → exact Frame-0 assembled sprite.*
+
 ### Stage 2 — Zero-Token 3D Orientation & Posing (`src/model3d/auto_pose.py`, `analyze_3d_models.py`, `load_glb.py`)
 
 #### Step A & Step A0 — Bounded Zero-Token Camera Sweep + Global 90° Orientation Recovery (`sweep_camera_bounded`, `recover_global_orientation`)
@@ -113,6 +116,9 @@ Packs all ready configs into `<monsno>[_f]_<front|back>.esr` binary files ready 
   Triggers Step B **if and only if** `|log(aspect_3d / aspect_2d)| > 0.45` OR `fg_cov < 0.08` OR `iou < 0.42` (after Step A0).
   - If `POSE_MISMATCH == False` (e.g., Samurott, Charizard): **Step B is skipped (`0 ms`, `0 tokens`)**.
 
+![Stage 2 Step A Reference Gate: pose_check.png on Samurott #503](images/02_stage2_pose_check_stepA.png)
+*Step A visual gate (`pose_check.png` on Samurott #503): `2D Front | 3D Front | 2D Back | 3D Back` confirming clean quasi-orthographic alignment (`POSE_MISMATCH = NO`).*
+
 #### Step B Hybrid — 6-Stage Zero-Token Progressive Kinematic Solver (`solve_hybrid_pose`)
 When `POSE_MISMATCH == True` (e.g., T-pose / straight vertical snake like Serperior), runs automatically from `0°` bind pose using pre-parsed `FastSkinnedRig` (`~4 ms/pose`) and World Z-up primitives (`world_rot`, `bend_chain`, `mirror_lr`) with scale-invariant rotation conversion (`inv(R_cur) @ R_w @ R_cur`) and inverse-transpose normals (`inv(R3).T`). **Never stops early** — completes all 6 stages:
 1. **Stage 1 — Global Core (`Waist` X-pitch + `Spine1..3` X-bend)**: optimizes global Chamfer+IoU subject to the universal **`head_is_upright` anatomical guard** (`Head.Z > Waist.Z + 5` and normalized head up-axis `> 0.35`, mathematically forbidding upside-down flips).
@@ -123,6 +129,9 @@ When `POSE_MISMATCH == True` (e.g., T-pose / straight vertical snake like Serper
 6. **Stage 6 — Final Bounded Camera Sweep (+ Dedicated Back Step B)**: locks optimal Front and Back `(az, el)` on the posed mesh; if `back IoU < 0.42` (e.g. Serperior whose BW Back sprite has a different tail coil), automatically runs a dedicated Back Step B pass (kept only if `IoU` improves by `> +0.03`) and saves `solved_ops_back` in `out/model3d/<species>/pose_camera_state.json`. Works natively on both `.DAE` and Draco `.glb` rigs.
 
 *(Fallback for unrigged static `.OBJ`/`.STL` without `<skin>` controller: skips Step B and relies on Step C Confidence Gate below so mismatched 3D cannot infect 2D.)*
+
+![Stage 2 Step B Hybrid Reference Gate: Auto-Posing Serperior #497](images/03_stage2_stepB_autoposing_serperior.png)
+*Step B Hybrid reference (Serperior #497): 2D target → unposed straight 3D snake → auto-coiled Front pose → dedicated Back coil pass.*
 
 ### Stage 3 — De-Shading, Step A+ Multi-View Bank, V3 Sculpting & Step C Gate (`deshade_and_normal.py`, `sculpt_v3.py`, `run_pipeline.py`)
 1. **16-Color Palette-Ramp De-Shading (Remove Baked Shadows ONLY — Preserve Palette Richness & Structural Lineart)**:
@@ -147,11 +156,17 @@ When `POSE_MISMATCH == True` (e.g., T-pose / straight vertical snake like Serper
      ```
    - When 3D aligns well (`r >= 0.20`), real 3D cast shadows contribute 100% to `occ_3d`; when a view diverges (`r <= 0`), `conf_3d == 0.0` automatically zeroes out `occ_3d` so imperfect 3D **can never infect 2D AO or shading**.
 
+![Stage 3 Reference: 8-Panel Normal Map and AO Construction](images/06_stage3_normal_ao_anatomy.png)
+*Stage 3/4 construction anatomy (Samurott #503): Vanilla → De-Shaded Albedo → Material IDs → Seamless Sub-Parts → Normal Map V4 → AO → Micro-Detail Albedo → Scattered `256×128` Normal Atlas.*
+
 ### Stage 4 — Zero-Hallucination Structural Micro-Detail Preservation (`src/lighting/preserve_micro_details.py`)
 - **Step 1 (Local Relative Shadow Contrast)**: restores real 1px structural valley creases (armor grooves, brow ridges, coil folds, ear lines) using local relative shadow contrast (`sh_nbr - sh_px >= 0.30` with `|ΔRGB| <= 12`) and opposing micro-bevel normal tilt, with anti-dither guards (`8-conn >= 2px` on armor/eye-adjacent, `4-conn >= 2px` on organic). Works identically on both 2-tone and 3-tone (midtone `-0.35`) sprites.
 - **Step 1b (Deep-Tone 1–2px Structural Lineart)**: preserves genuine 1–2px dark internal lineart (`shadow <= -0.60`, `thin_frac >= 0.85` — e.g. Emboar gold swirls & flame rims, Pignite belt, Samurott back armor grooves) with **85% original pigment preservation** while rejecting broad shadow blobs.
 - **Stage 4 `eye_rim`**: preserves crisp 1px eye contours exclusively in Stage 4 (never in Stage 3a, where it would fragment normals).
 - Scatters 1:1 back to the `256×128` RGBA8 MCSS atlas (`<view>_normal_atlas_v4.png`, material ID in Alpha: `0` organic/outline, `96` hard armor, `128` claw, `160` eye, `240` emissive) and exports compact 2×4 `debug_audit_strip.png` (`Vanilla | De-Shaded | Shadow | Micro-Detail` for Front & Back).
+
+![Stage 4 Visual Audit Gate: debug_audit_strip.png on Samurott #503](images/04_stage3_deshade_audit_samurott.png)
+*Mandatory visual audit gate (`debug_audit_strip.png` on Samurott #503): Front & Back comparison of Vanilla, flat De-Shaded Albedo, signed Shadow Map, and Stage 4 Micro-Detail Albedo.*
 
 ### Stage 5 — Final Hybrid Anime Cel-Shading & 2×4 Studio Sheet (`src/render/cel_render_v4_hybrid.py`)
 - **Hybrid Equation (1:1 portable to Eidos GLSL / HLSL / MSL shaders)**:
@@ -170,6 +185,9 @@ When `POSE_MISMATCH == True` (e.g., T-pose / straight vertical snake like Serper
 - **Final 2×4 Studio Sheet (`<view>_v4_hybrid_sheet.png`)**:
   - **Row 1 (Creative Process)**: `1. Vanilla BW Sprite` | `2. 2D Sub-Parts` | `3. Normal Map (Final)` | `4. AO Map (Final)`
   - **Row 2 (Final Relighting)**: `5. Final Matched (L_cal)` | `6. Final Day (w=0.45)` | `7. Final Sunset (w=0.45)` | `8. Final Night (w=0.45)`
+
+![Stage 5 Reference Output: 2×4 Studio Relighting Sheet on Samurott #503 Front](images/07_stage5_studio_sheet_samurott_front.png)
+*Stage 5 2×4 studio sheet reference (Samurott #503 Front): creative process maps (top row) and calibrated hybrid cel-relighting presets (bottom row).*
 
 ### Stage 6 — 360° Interactive Simulator & Mandatory Verification Gates (`build_interactive_demo.py`, `run_pipeline.py`)
 - Auto-discovers all species in `configs/*.json` (sorted by National Dex `monsno`) and rebuilds `demo/interactive_relight_demo.html`:
