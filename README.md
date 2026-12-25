@@ -2,7 +2,14 @@
 
 **3D-Guided Normal Mapping, Ambient Occlusion, and Hybrid Anime Cel-Shading for Pokémon Black & White (`eidos`)**
 
-MasterUnima is a self-contained, zero-Blender, deterministic sprite remastering toolkit for Pokémon Black/White MCSS battle sprites. It combines automated 3D anatomical guidance (`.glb` Draco / `.DAE` rendered via [Jolteon](https://github.com/TbangIT/MasterUnima)) with strict 2D pixel-art anchoring, exporting GPU-ready `.esr` binary packs for the **Eidos** multi-backend runtime.
+MasterUnima is a self-contained, zero-Blender, deterministic sprite remastering toolkit for Pokémon Black/White MCSS battle sprites. It combines automated 3D anatomical guidance (`.glb` Draco / `.DAE` rendered via [Jolteon](https://github.com/wrong-nebula/jolteon)) with strict 2D pixel-art anchoring, exporting GPU-ready `.esr` binary packs for the **Eidos** multi-backend runtime.
+
+---
+
+## Visual Showcase
+
+![Unova (Gen 5) Showcase Gallery](docs/images/12_gen5_showcase_gallery.png)
+*Unova (Gen 5) showcase across 8 iconic species — Victini, Zoroark, Chandelure, Haxorus, Hydreigon, Volcarona, Reshiram, and Genesect — showing Vanilla BW, Normal Map V4, and dynamic Day, Sunset, and Night cel-relighting.*
 
 ---
 
@@ -11,7 +18,23 @@ MasterUnima is a self-contained, zero-Blender, deterministic sprite remastering 
 - **156 / 156 Unova (Gen 5) base species** (`#494 Victini` → `#649 Genesect`)
 - **3 / 3 female gender variants** (`#521 Unfezant (F)`, `#592 Frillish (F)`, `#593 Jellicent (F)`)
 - **160 declarative configs** (`159` Gen 5 + `charizard.json` reference) → **320 `.esr` binary packs** (Front & Back)
+- **Full National Dex Roadmap (Gen 1–5)**: Gen 5 is the first completed milestone; the toolkit, auto-downloader (`Pokemon-3D-api/assets`), and pipeline natively support converting **all Pokémon present in Pokémon Black & White (`#001 Bulbasaur` → `#649 Genesect`)**, including gender variants.
 - **Zero-Blender, deterministic pipeline** with automated numeric verification gates (`static_IoU`, unit normals, `Nz >= 0.30`, `AO ∈ [0.35, 1.0]`, `seamless_false_splits == 0`, `same_color_diff_material_seams == 0`, `100%` atlas coverage, `node --check`)
+
+### How the Normal Map & AO Pipeline Works
+
+![Step-by-Step Normal Map and AO Construction](docs/images/06_stage3_normal_ao_anatomy.png)
+*Anatomy of a remastered sprite (Samurott #503): 1. Vanilla BW → 2. De-Shaded Albedo → 3. Material IDs → 4. Seamless Sub-Parts → 5. Normal Map V4 → 6. Ambient Occlusion → 7. Micro-Detail Albedo → 8. Scattered 256×128 Normal Atlas for Eidos.*
+
+### 2×4 Studio Relighting Sheet
+
+![Samurott #503 Front 2×4 Studio Relighting Sheet](docs/images/07_stage5_studio_sheet_samurott_front.png)
+*Full 2×4 studio comparison sheet (`--sheets` or 1-click export in the HTML5 simulator): creative maps on Row 1 (`Vanilla`, `Sub-Parts`, `Normal Map`, `AO`) and calibrated hybrid cel-relighting presets on Row 2 (`Matched`, `Day`, `Sunset`, `Night`).*
+
+### Gender Variants
+
+![Gender Variants Comparison: Unfezant and Jellicent (M/F)](docs/images/11_gender_variants_comparison.png)
+*Native support for Pokémon BW gender-variant NARC slots (`--female` / `+1/+3` front, `+10/+12` back) and `-M.glb`/`-F.glb` 3D models, shown on `#521 Unfezant (M/F)` and `#593 Jellicent (M/F)`.*
 
 ---
 
@@ -31,7 +54,7 @@ MasterUnima is a self-contained, zero-Blender, deterministic sprite remastering 
 ### Prerequisites
 - Python 3.10+ with `numpy`, `scipy`, `Pillow`, `DracoPy`
 - Node.js (`node --check` for HTML5 simulator verification)
-- Compiled `jolteon` CLI binary (`JOLTEON_BIN` or on `PATH`)
+- Compiled [Jolteon](https://github.com/wrong-nebula/jolteon) CLI binary (`JOLTEON_BIN` or on `PATH`) — chosen over Blender because it is a ~1.1 MB pure-Rust, zero-dependency headless CPU renderer that produces deterministic clay shadow passes in ~60–450 ms/frame.
 - Extracted Pokémon Black/White NARC `a/0/0/4` (`EIDOS_NARC` or default lookup paths in `src/paths.py`)
 
 ### 1. Inspect a Species

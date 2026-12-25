@@ -50,6 +50,9 @@ To relight a 2D sprite convincingly as if it had real 3D volume, the graphics en
 
 **The core idea of MasterUnima** is to fuse the best of both worlds: **use the 3DS 3D model as an automatically posed anatomical consultant**, correct pose and perspective differences automatically, and **anchor every single normal and shadow to the ground truth of the original 2D pixels** — protected by mathematical safety gates whenever 3D diverges.
 
+![Unova (Gen 5) Showcase Gallery](images/12_gen5_showcase_gallery.png)
+*End-to-end result across 8 iconic Unova species (Victini, Zoroark, Chandelure, Haxorus, Hydreigon, Volcarona, Reshiram, Genesect): from flat Vanilla BW pixel art to sculpted Normal Map V4 and dynamic Day, Sunset, and Night relighting.*
+
 ---
 
 ## 2. Complete Glossary of All Acronyms and Terms
@@ -137,6 +140,12 @@ Early prototypes required bespoke Python scripts and manual agent trial-and-erro
 ### Why `atlas_coords.npy` Is Essential
 At the end of the pipeline, the sculpted Normal, AO, and De-Shaded Albedo maps are scattered 1:1 back into the `256×128` MCSS atlas using `atlas_coords.npy`, guaranteeing **`atlas = 100%` coverage** and seamless compatibility with Eidos's live MCSS animation engine.
 
+![Stage 1: Exact MCSS Extraction on Samurott #503](images/01_stage1_mcss_extraction.png)
+*Stage 1 MCSS extraction on Samurott (`#503`): raw `256×128` NCGR atlas pieces (left) → color-coded MCSS `part_id` draw-order layers (center) → exact Frame-0 assembled battle sprite (right).*
+
+![Gender Variants Comparison: Unfezant and Jellicent (M/F)](images/11_gender_variants_comparison.png)
+*Gender-variant extraction (`--female` / NARC slots `+1/+3` front, `+10/+12` back) and `-M.glb`/`-F.glb` 3D matching on `#521 Unfezant (M/F)` and `#593 Jellicent (M/F)` across Vanilla, Normal V4, Day, Sunset, and Night.*
+
 ---
 
 ## 5. Stage 2 — From 3D Model (`.glb` Draco / `.DAE`) to Quasi-Orthographic Guidance (`Step A`, `Step A0` & `Step B Hybrid`)
@@ -163,6 +172,9 @@ Standard perspective cameras (`fov ≈ 35°–50°`) distort features close to t
 - **Step A0 (`recover_global_orientation`)**: Triggered **only** when canonical Step A reports `POSE_MISMATCH = YES` (`0 ms` overhead on upright models). Evaluates all **24 orthogonal 90°-multiple 3D rotations** jointly on Front + Back silhouettes and accepts `R_root` only if joint mean IoU improves by `>= +0.10` AND joint loss improves by `>= 0.50` (preventing false flips on already-upright long-tailed models like Liepard).
 - **`POSE_MISMATCH` Trigger**: Activates Step B **if and only if** `|log(aspect_3d / aspect_2d)| > 0.45` OR `fg_cov < 0.08` OR `iou < 0.42` (after Step A0). If already posed, **Step B is skipped in `0 ms`**.
 
+![Stage 2 Step A: 3D Clay Alignment on Samurott #503](images/02_stage2_pose_check_stepA.png)
+*Step A visual alignment gate (`pose_check.png` on Samurott `#503`): `2D Front | 3D Front | 2D Back | 3D Back`. The quasi-orthographic (`fov=4°`) 3D clay renders lock onto the 2D silhouettes (`POSE_MISMATCH = NO`), skipping Step B in `0 ms`.*
+
 ### 5.4 `Step B Hybrid` — 6-Stage Progressive Kinematic Solver (Front + Dedicated Back Pass)
 Born from iterative experiments on Serperior (where unconstrained global optimization flipped the head and fully masked per-bone optimization over-twisted the tail past `120°`), **Step B Hybrid** combines **global optimization** for the spine/core with **masked isolation** *only* for small appendages.
 
@@ -173,6 +185,9 @@ Using scale-invariant World Z-up LBS ($R_{\text{cur}}^{-1} R_w R_{\text{cur}}$ s
 4. **Stage 4 — Global Tail Base (`Tail1..mid`)**: sweeps horizontal Z-coil and X-pitch.
 5. **Stage 5 — Global Tail Tip (`Tail_mid..end`, capped `±90°`)**: curls the tail tip while capping rotation to `±90°` to prevent mesh twist and inverted normals.
 6. **Stage 6 — Final Bounded Camera Sweep + Dedicated Back Step B Pass**: re-runs Step A on the posed mesh; if `back IoU < 0.42`, runs a dedicated Back Step B pass (`solved_ops_back` → `<species>_clean_back.obj`, kept only if `IoU` improves by `> +0.03`). Deterministic state is saved to `out/model3d/<species>/pose_camera_state.json`.
+
+![Stage 2 Step B Hybrid: 6-Stage Auto-Posing on Serperior #497](images/03_stage2_stepB_autoposing_serperior.png)
+*Step B Hybrid zero-token auto-posing on Serperior (`#497`): 2D target silhouette → unposed straight vertical 3D snake → auto-coiled Front pose → dedicated Back coil pass tailored to BW's back sprite.*
 
 ---
 
@@ -202,6 +217,9 @@ In a 16-color BW palette, one physical surface (e.g., Emboar's red armor) uses 2
 ### Original Light Direction Estimation (`L_orig`)
 We regress `shadow_map` against structural normals $\vec{N}_{\text{struct}} = \text{normalize}(0.65 \vec{N}_{3D} + 0.35 \vec{N}_{\text{dome}})$ via least squares:
 $$\min_{\vec{a}, b} \sum_{p} \left( \vec{N}_{\text{struct}}(p) \cdot \vec{a} + b - s_{2D}(p) \right)^2 \implies \vec{L}_{\text{orig}} = \frac{\vec{a}}{\|\vec{a}\|}$$
+
+![Stage 3A/4 Debug Audit Strip on Samurott #503](images/04_stage3_deshade_audit_samurott.png)
+*Stage 3A/4 debug audit strip (`debug_audit_strip.png` on Samurott `#503`, Front & Back): `Vanilla` → flat `De-Shaded` albedo (exact `"lit:<idx>"` NCLR colors) → signed `Shadow` map → `Micro-Details` V4 restoration.*
 
 ---
 
@@ -234,6 +252,9 @@ $$\text{conf}_{3D} = \text{clip}\!\left(\frac{r_{3D,\text{sh}}}{0.20},\; 0,\; 1\
 - **Total AO**:
   $$\text{occ}_{\text{total}} = \text{clip}\!\left(0.52\,\text{occ}_z + 0.36\,\text{occ}_{bw} + 0.24\,\text{occ}_{3D},\; 0,\; 0.65\right), \qquad \text{AO} = \text{clip}(1 - \text{occ}_{\text{total}},\; 0.35,\; 1.0)$$
 
+![Step-by-Step Normal Map and AO Anatomy on Samurott #503](images/06_stage3_normal_ao_anatomy.png)
+*Deep-dive into Normal Map & AO construction (Samurott `#503`): 1. Vanilla → 2. De-Shaded Albedo → 3. Material IDs (`organic`, `armor`, `claw`, `eye`, `outline`) → 4. Seamless Merged Sub-Parts → 5. Sculpted Normal Map V4 (smooth continuous volumes with zero cross-part blur) → 6. Step C Ambient Occlusion → 7. Micro-Detail Albedo → 8. Scattered `256×128` Normal Atlas ready for Eidos.*
+
 ---
 
 ## 8. Stage 4 — V4 Micro-Detail Preservation (Local Contrast, 1–2px Lineart, `eye_rim`)
@@ -244,6 +265,9 @@ Pixel art relies on 1–2px structural details (ear lines, brow ridges, armor gr
 1. **Step 1 — Local Relative Shadow Contrast (`sh_nbr - sh_px >= 0.30`, `|ΔRGB| <= 12`)**: Works identically on 2-tone and 3-tone (midtone `-0.35`) sprites, carving real 1px valley creases into `AO_v4` and opposing micro-bevels into `Normal_v4` with anti-dither guards (`8-conn >= 2px` on armor/eye-adjacent, `4-conn >= 2px` on organic).
 2. **Step 1b — Deep-Tone 1–2px Structural Lineart (`shadow <= -0.60`, `thin_frac >= 0.85`)**: Preserves genuine 1–2px dark internal lineart with **85% original pigment preservation** while rejecting broad shadow blobs (`thin_frac < 0.85`).
 3. **Stage 4 `eye_rim`**: Keeps crisp 1px eye contours exclusively in Stage 4 (never in Stage 3a, where it would fragment facial normals).
+
+![Stage 4 Micro-Detail & Lineart Preservation on Emboar #500](images/05_stage3_deshade_audit_emboar.png)
+*Stage 3/4 debug audit strip on Emboar (`#500`): self-lit emissive fire (`mat=5`) stays vibrant while Step 1b preserves Emboar's 1–2px deep-tone gold swirls and flame rim lineart with 85% original pigment.*
 
 ---
 
@@ -268,6 +292,18 @@ Identical across Python and JavaScript (no manual toggle):
   - Row 1: `1. Vanilla BW` | `2. 2D Sub-Parts` | `3. Normal Map` | `4. AO Map`
   - Row 2: `5. Final Matched` | `6. Final Day (w=0.45)` | `7. Final Sunset (w=0.45)` | `8. Final Night (w=0.45)`
 - **HTML5 Simulator (`demo/interactive_relight_demo.html`)**: Real-time 360° light orbiting with presets (`Fixed`, `Day`, `Sunset`, `Night`, `Matched`), automatic backlight rim when $L_z < 0$, and drag-lock when *"Show 3D Light Indicator"* is unchecked.
+
+![Stage 5 Studio Relighting Sheet: Samurott #503 Front](images/07_stage5_studio_sheet_samurott_front.png)
+*2×4 Studio Relighting Sheet — Samurott (`#503` Front): hard shell armor (`mat=2`) receives crisp 4-band catchlights while organic fur/skin (`mat=1`) retains smooth 3-band anime shading across `Matched`, `Day`, `Sunset`, and `Night`.*
+
+![Stage 5 Studio Relighting Sheet: Samurott #503 Back](images/08_stage5_studio_sheet_samurott_back.png)
+*2×4 Studio Relighting Sheet — Samurott (`#503` Back): beveled back shell armor, preserved 1–2px armor grooves, and calibrated directional lighting matching the Front view.*
+
+![Stage 5 Studio Relighting Sheet: Emboar #500 Front](images/09_stage5_studio_sheet_emboar_front.png)
+*2×4 Studio Relighting Sheet — Emboar (`#500` Front): emissive flame collar (`mat=5`) remains 100% self-lit and casts warm cel-stepped bounce lighting onto nearby armor and skin even in `Night` mode.*
+
+![Stage 5 Studio Relighting Sheet: Serperior #497 Front](images/10_stage5_studio_sheet_serperior_front.png)
+*2×4 Studio Relighting Sheet — Serperior (`#497` Front): Step B auto-coiled 3D guidance combined with organic-island normal continuity keeps Serperior's striped torso and coiled tail sculpted as one unbroken tubular volume.*
 
 ---
 
