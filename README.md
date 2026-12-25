@@ -2,7 +2,7 @@
 
 **3D-Guided Normal Mapping, Ambient Occlusion, and Hybrid Anime Cel-Shading for Pokémon Black & White (`eidos`)**
 
-MasterUnima is a self-contained, zero-Blender, deterministic sprite remastering toolkit for Pokémon Black/White MCSS battle sprites. It combines automated 3D anatomical guidance (`.glb` Draco / `.DAE` rendered via [Jolteon](https://github.com/wrong-nebula/jolteon) with strict 2D pixel-art anchoring, exporting GPU-ready `.esr` binary packs for the **Eidos** multi-backend runtime.
+MasterUnima is a self-contained, zero-Blender, deterministic sprite remastering toolkit for Pokémon Black/White MCSS battle sprites. It combines automated 3D anatomical guidance (`.glb` Draco / `.DAE` rendered via [Jolteon](https://github.com/wrong-nebula/jolteon)) with strict 2D pixel-art anchoring, exporting GPU-ready `.esr` binary packs for the **Eidos** multi-backend runtime.
 
 ---
 
@@ -54,7 +54,7 @@ MasterUnima is a self-contained, zero-Blender, deterministic sprite remastering 
 ### Prerequisites
 - Python 3.10+ with `numpy`, `scipy`, `Pillow`, `DracoPy`
 - Node.js (`node --check` for HTML5 simulator verification)
-- Compiled `jolteon` CLI binary (`JOLTEON_BIN` or on `PATH`)
+- Compiled [Jolteon](https://github.com/wrong-nebula/jolteon) CLI binary (`JOLTEON_BIN` or on `PATH`) — chosen over Blender because it is a ~1.1 MB pure-Rust, zero-dependency headless CPU renderer that produces deterministic clay shadow passes in ~60–450 ms/frame.
 - Extracted Pokémon Black/White NARC `a/0/0/4` (`EIDOS_NARC` or default lookup paths in `src/paths.py`)
 
 ### 1. Inspect a Species
