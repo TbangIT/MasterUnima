@@ -2,7 +2,7 @@
 
 **3D-Guided Normal Mapping, Ambient Occlusion, and Hybrid Anime Cel-Shading for Pokémon Black & White (`eidos`)**
 
-MasterUnima is a self-contained, zero-Blender, deterministic sprite remastering toolkit for Pokémon Black/White MCSS battle sprites. It combines automated 3D anatomical guidance (`.glb` Draco / `.DAE` rendered via [Jolteon]([https://github.com/TbangIT/MasterUnima](https://github.com/wrong-nebula/jolteon))) with strict 2D pixel-art anchoring, exporting GPU-ready `.esr` binary packs for the **Eidos** multi-backend runtime.
+MasterUnima is a self-contained, zero-Blender, deterministic sprite remastering toolkit for Pokémon Black/White MCSS battle sprites. It combines automated 3D anatomical guidance (`.glb` Draco / `.DAE` rendered via [Jolteon](https://github.com/wrong-nebula/jolteon) with strict 2D pixel-art anchoring, exporting GPU-ready `.esr` binary packs for the **Eidos** multi-backend runtime.
 
 ---
 
