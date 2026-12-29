@@ -732,7 +732,13 @@ def extract_species_view(
     nanr = decompress_lz(narc_files[base + off + 5])
     nmcr = decompress_lz(narc_files[base + off + 6])
     nmar = decompress_lz(narc_files[base + off + 7])
-    ncec = decompress_lz(narc_files[base + off + 8])
+    raw_ncec = narc_files[base + off + 8]
+    # Uncompressed NCEC with count==16 (0x10) or count==17 (0x11) collides with LZ10/LZ11 magic byte
+    is_raw_ncec = (
+        len(raw_ncec) >= 16
+        and struct.unpack_from("<I", raw_ncec, 0)[0] * 48 + 16 == len(raw_ncec)
+    )
+    ncec = raw_ncec if is_raw_ncec else decompress_lz(raw_ncec)
     palette = decode_nclr(decompress_lz(narc_files[base + 18]))
 
     cells = parse_ncer(ncer)

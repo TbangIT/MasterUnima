@@ -687,9 +687,46 @@ def make_v4_hybrid_sheet(
 
         draw.text((x0 + 14, y0 + 10), label, fill=label_col, font=font_label)
 
-        fitted = fit_image_in_box(img, box_w, box_h, nearest=True, scale=scale)
-        px = x0 + inner_pad + (box_w - fitted.width) // 2
-        py = y0 + label_h + inner_pad + (box_h - fitted.height) // 2
+        # Solid dark wall + subtle perspective-grid floor on relighting panels (no gradients)
+        bx0, by0 = x0 + inner_pad, y0 + label_h + inner_pad
+        bx1, by1 = bx0 + box_w, by0 + box_h
+        if r == 1:
+            hy = by0 + int(box_h * 0.62)
+            draw.rectangle([bx0, by0, bx1, hy], fill=(20, 25, 35))
+            draw.rectangle([bx0, hy, bx1, by1], fill=(28, 35, 48))
+            mid_x = (bx0 + bx1) * 0.5
+            for gi in range(-4, 5):
+                top_x = int(round(mid_x + gi * (box_w * 0.08)))
+                bot_x = int(round(mid_x + gi * (box_w * 0.24)))
+                bot_x = max(bx0, min(bx1, bot_x))
+                draw.line([(top_x, hy), (bot_x, by1)], fill=(44, 62, 82), width=1)
+            for gr in (1, 2, 3):
+                gy = hy + int((by1 - hy) * ((gr / 3.0) ** 1.45))
+                draw.line([(bx0, gy), (bx1, gy)], fill=(44, 62, 82), width=1)
+            draw.line([(bx0, hy), (bx1, hy)], fill=(54, 76, 98), width=1)
+
+        # Tight-crop to alpha bbox so every Pokémon fills ~86% of its square uniformly
+        crop_img = img
+        if img.mode == "RGBA":
+            bb = img.getbbox()
+            if bb is not None:
+                crop_img = img.crop(bb)
+        target_w = int(box_w * 0.86)
+        target_h = int(box_h * 0.86)
+        fitted = fit_image_in_box(crop_img, target_w, target_h, nearest=True, scale=None)
+        px = bx0 + (box_w - fitted.width) // 2
+        py = by0 + (box_h - fitted.height) // 2
+        if r == 1:
+            # Ground contact shadow centered under feet
+            sw = int(fitted.width * 0.62)
+            sh_h = max(8, int(fitted.height * 0.08))
+            sy_c = min(by1 - sh_h // 2 - 4, py + fitted.height - sh_h // 3)
+            sh_ov = Image.new("RGBA", (box_w, box_h), (0, 0, 0, 0))
+            ImageDraw.Draw(sh_ov).ellipse(
+                [box_w // 2 - sw // 2, sy_c - by0 - sh_h // 2, box_w // 2 + sw // 2, sy_c - by0 + sh_h // 2],
+                fill=(0, 0, 0, 115),
+            )
+            canvas.paste(sh_ov, (bx0, by0), sh_ov)
         canvas.paste(fitted, (px, py), fitted if fitted.mode == "RGBA" else None)
 
     # Footer
@@ -697,9 +734,9 @@ def make_v4_hybrid_sheet(
     draw.rectangle([0, fy0, sheet_w, sheet_h], fill=HEADER_BG)
     draw.line([0, fy0, sheet_w, fy0], fill=CARD_BORDER, width=1)
     legend_text = (
-        "Final Pipeline:  shade = s_hybrid * (0.48 + 0.52 * AO)   •   "
-        "Seamless MCSS Joints + Micro-Detail Preservation + Gentle 1px Cleanup (±0.08 Gate)   •   "
-        "4× Nearest-Neighbor Studio Preview"
+        "Pipeline V5:  shade = s_hybrid * (0.48 + 0.52 * AO)   •   "
+        "Day/Sunset/Night: w_match=0.25  |  Matched: 1.00   •   "
+        "Uniform 86% Tight-Crop Nearest-Neighbor Preview"
     )
     draw.text((22, fy0 + 14), legend_text, fill=TEXT_SECONDARY, font=font_footer)
 

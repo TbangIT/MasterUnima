@@ -50,7 +50,7 @@ A **material map** (`mat 1..6`) distinguishes soft skin, rigid armor, claws, eye
 MasterUnima uses 3D as an anatomical consultant while keeping 2D pixels authoritative via deterministic mathematical guards.
 
 ![MasterUnima V5 Showcase Gallery with updated recommended presets](images/12_gen5_showcase_gallery.png)
-*Fresh pipeline renders across 6 species (`Samurott`, `Serperior`, `Emboar`, `Liepard`, `Golurk`, `Zekrom`) using the updated recommended defaults: `w_match = 0.25` for `Day`/`Sunset`/`Night`, `Dir Light = 0.10`, and `Bloom = 0.40×`.*
+*Refreshed V5 gallery across **12 Gen 5 species** (the 8 icons `Victini`, `Zoroark`, `Chandelure`, `Haxorus`, `Hydreigon`, `Volcarona`, `Reshiram`, `Genesect` + 4 pilots `Emboar`, `Liepard`, `Golurk`, `Zekrom`), uniform `86%` fill, solid dark wall + perspective floor (zero gradients on `Day`/`Sunset`/`Night`), **`w_match = 0.25`**, **`Dir Light = 0.10`**, and **`Bloom = 0.40×`**.*
 
 ---
 
@@ -160,7 +160,7 @@ python3 export_eidos_assets.py --out ../eidos_data/remaster
 *Raw `256×128` NCGR atlas → `part_id` layers → exact Frame-0 assembled sprite.*
 
 ![Gender variants comparison: Unfezant and Jellicent (M/F)](images/11_gender_variants_comparison.png)
-*Native female variant extraction with `-M.glb` / `-F.glb` models.*
+*Fresh V5 female variants (`--female`, NARC slots `+1/+3`, `+10/+12`, `-M.glb` / `-F.glb` models) on `Unfezant #521` and `Jellicent #593`: **`w_match = 0.25`**, **`Dir Light = 0.10`**, **`eye_d = 0.0`**, **`atlas = 100%`**, uniform `86%` fill on solid dark wall + perspective floor.*
 
 ---
 
@@ -251,6 +251,12 @@ Declared via `emissive_zones` in `configs/<species>.json`:
 - Supports `palette_indices` (`alpha=255`) and optional `soft_palette_indices` (`alpha=90`).
 - Restores vanilla RGB and `AO = 1.0`, enforcing `emissive_normal_diff == 0.0`.
 
+![V5 full-atlas animation comparison: 1:1 mepachi eyes and Multi-MC AO continuity on Liepard #510](images/15_v5_animation_eyes_multimc.png)
+*Stage 4b on `Liepard #510 Front` (`Day w_match = 0.25`, `Dir Light = 0.10`, uniform `86%` fill): 1:1 open→closed **`mepachi`** eye transfer (**`eye_d = 0.0`**) and continuity across `MC 2 (t=41)`, `MC 0 (t=42)`, and `MC 1 (t=162)` via **Multi-MC Contact AO** (`LEGS Nz_p10: 0.879 → 0.867`, `LEGS luma: 108.0 → 108.0`).*
+
+![A/B Emissive Zones and normal-facing Bloom (OFF vs ON 0.40×)](images/13_v5_emissive_bloom_ab.png)
+*Stage 4c + bloom on `Night` (**`w_match = 0.25`**, **`Dir Light = 0.10`**, solid dark stage): `Vanilla BW`, `Emissive Mask`, **`V5 Bloom OFF`**, and **`V5 Bloom ON (0.40×)`**. Directional `toward / away` ratios: `Emboar 5.72×` (`mode: "cells"`, `1932b/758s`), `Golurk 5.43×` (`mode: "palette"`, `239b/0s`), `Zekrom 2.53×` (`palette+soft`, `388b/411s`). Normal map untouched (`emissive_normal_diff = 0.0`).*
+
 ---
 
 ## 9. Stage 5 — Hybrid Shading, Recommended Presets, Material Rim & Bloom
@@ -277,7 +283,10 @@ $$s_{\text{hybrid}} = w_{\text{match}}\,(\vec{N}\cdot\vec{L}_{\text{cal}}) + (1 
 ![Updated 2×4 studio sheet: Samurott Back](images/08_stage5_studio_sheet_samurott_back.png)
 ![Updated 2×4 studio sheet: Emboar Front](images/09_stage5_studio_sheet_emboar_front.png)
 ![Updated 2×4 studio sheet: Serperior Front](images/10_stage5_studio_sheet_serperior_front.png)
-*2×4 studio sheets regenerated with `w_match = 0.25` for `Day`, `Sunset`, and `Night`.*
+*2×4 studio sheets regenerated with uniform `86%` tight-crop fill, solid dark wall + perspective floor (zero gradients), **`Matched (w_match = 1.00)`**, and **`Day / Sunset / Night (w_match = 0.25)`** (`Fixed = 0.35` in the HTML5 viewer).*
+
+![A/B Material-distinct Dir Light grazing rim (OFF vs ON 0.10)](images/14_v5_dirlight_rim_ab.png)
+*Stage 5 on `Day` (**`w_match = 0.25`**, **`Bloom = 0.00×`** to isolate the rim): `Vanilla BW`, **`Dir Light OFF`**, **`Dir Light ON (0.10)`**, `Normal V5`, and `AO V5` on `Zekrom` (`IoU_3d = 0.533`, `AO std = 0.154`), `Golurk` (`mat 2: 1.12×`, `AO mean = 0.783`), `Liepard` (`mat 1: 0.72×`), and `Samurott` (mixed `mat 1/2`).*
 
 ---
 
@@ -295,7 +304,7 @@ $$s_{\text{hybrid}} = w_{\text{match}}\,(\vec{N}\cdot\vec{L}_{\text{cal}}) + (1 
 
 | Symptom / Edge case | Root cause | Active solution |
 | :--- | :--- | :--- |
-| `<polylist>` 0 tris, 90°/180° rotated meshes, `AuraSkin`, oversized OAMs | Mixed Collada/GLB exports and large Gen 5 sprites | Fan triangulation, `M_node @ BSM`, prop filtering, `in_atlas` zero-pad, Step A0 24 orientations |
+| `<polylist>` 0 tris, 90°/180° rotated meshes, `AuraSkin`, oversized OAMs, raw `NCEC` with `16/17` cells | Mixed Collada/GLB exports, large sprites, and `count=0x10/0x11` colliding with LZ10/LZ11 magic bytes (`zoroark`, `haxorus`, `hydreigon`) | Fan triangulation, `M_node @ BSM`, prop filtering, `in_atlas` zero-pad, `count * 48 + 16 == len(raw)` check before `decompress_lz`, Step A0 24 orientations |
 | 1px colored borders washed out by de-shading | Uniform flattening on silhouette edges | `apply_border_preserving_deshade` (`Case A/B`) |
 | Eye-blink normal/AO seam | Missing open→closed `NCEC` transfer | `atlas_cells.py` copies identical pixels 1:1 (`eye_d = 0.0`) |
 | Tall crests / curved tails distorting 3D bbox | Tight-bbox scaling sensitivity | Core-mass percentiles + `Δr_shadow >= -0.02` guard + exact `zoom()` fallback |
