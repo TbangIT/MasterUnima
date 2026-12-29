@@ -89,16 +89,22 @@ def run_stage_3d(cfg: dict[str, Any], audit_mesh: bool) -> dict[str, Any]:
     sp_out.mkdir(parents=True, exist_ok=True)
     dae_path = RAW_3DS_DIR / cfg["dae_rel"]
     if not dae_path.is_file():
-        if dae_path.suffix.lower() == ".glb":
+        if dae_path.suffix.lower() != ".glb":
+            dae_path = RAW_3DS_DIR / species / f"{int(cfg['monsno'])}.glb"
+        if not dae_path.is_file():
             dae_path.parent.mkdir(parents=True, exist_ok=True)
             load_glb.download_pokemon_3d_glb(
                 int(cfg["monsno"]), dae_path, female=bool(cfg.get("female", False))
             )
             print(f"  [2/dl      {species}] downloaded {dae_path}")
-        else:
-            raise FileNotFoundError(f"Missing DAE: {dae_path}")
 
     inc = set(cfg["include_geos"]) if cfg.get("include_geos") else None
+    if dae_path.suffix.lower() == ".glb" and inc is not None:
+        glb_geos, _ = load_glb.inspect_glb_geometries(dae_path, species=species)
+        glb_names = {g for g, _, _ in glb_geos}
+        if not (inc & glb_names):
+            inc = {g for g, _, is_prop in glb_geos if not is_prop} or None
+            print(f"  [2/geos    {species}] remapped stale include_geos -> {sorted(inc) if inc else 'ALL'}")
     pose_mode = cfg.get("pose_mode", "auto")
     camera_mode = cfg.get("camera_mode", "auto")
 
@@ -482,33 +488,65 @@ def run_stage_render(cfg: dict[str, Any]) -> None:
     sp_out = OUT_RENDER / species / "v4"
     sp_out.mkdir(parents=True, exist_ok=True)
     for view in ("front", "back"):
+        ext_dir = OUT_EXTRACTED / species
         v4d = OUT_LIGHTING / species / "v4_detail"
-        albedo_rgba = np.array(Image.open(v4d / f"{view}_albedo_detail_v4.png").convert("RGBA"))
-        normal = np.load(v4d / f"{view}_normal_v4.npy")
-        ao = np.load(v4d / f"{view}_ao_v4.npy")
-        subparts = np.load(OUT_LIGHTING / species / "v3" / f"{view}_subparts_v3.npy")
-        mat_map = np.load(OUT_LIGHTING / species / "v3" / f"{view}_material_map_v3.npy")
+        v5_dir = OUT_LIGHTING / species / "v5_atlas"
         cal_meta = json.loads((OUT_LIGHTING / species / "v3" / f"{view}_calibration_v3.json").read_text())
+
+        em_f0: np.ndarray | None = None
+        bloom_radius = 0
+        bloom_strength = 0.0
+        if (v5_dir / f"{view}_atlas_normal_v5.npy").is_file() and (v5_dir / f"{view}_atlas_albedo_v5.png").is_file():
+            coords = np.load(ext_dir / f"{view}_atlas_coords.npy")
+            valid = coords[..., 0] >= 0
+            H, W = valid.shape
+            ys, xs = coords[valid, 0], coords[valid, 1]
+
+            alb_at = np.array(Image.open(v5_dir / f"{view}_atlas_albedo_v5.png").convert("RGBA"), dtype=np.uint8)
+            nrm_at = np.load(v5_dir / f"{view}_atlas_normal_v5.npy").astype(np.float32)
+            ao_at = np.load(v5_dir / f"{view}_atlas_ao_v5.npy").astype(np.float32)
+            mat_at = np.load(v5_dir / f"{view}_atlas_mat_v5.npy").astype(np.uint8)
+
+            albedo_rgba = np.zeros((H, W, 4), dtype=np.uint8)
+            albedo_rgba[valid] = alb_at[ys, xs]
+            normal = np.zeros((H, W, 3), dtype=np.float32)
+            normal[..., 2] = 1.0
+            normal[valid] = nrm_at[ys, xs]
+            ao = np.ones((H, W), dtype=np.float32)
+            ao[valid] = ao_at[ys, xs]
+            mat_map = np.zeros((H, W), dtype=np.uint8)
+            mat_map[valid] = mat_at[ys, xs]
+
+            em_p = v5_dir / f"{view}_atlas_emissive_v5.png"
+            if em_p.is_file():
+                em_at = np.array(Image.open(em_p).convert("RGBA"), dtype=np.uint8)
+                em_f0 = np.zeros((H, W, 4), dtype=np.uint8)
+                em_f0[valid] = em_at[ys, xs]
+            er_p = v5_dir / f"{view}_emissive_report.json"
+            if er_p.is_file():
+                er = json.loads(er_p.read_text(encoding="utf-8"))
+                bloom_radius = int(er.get("bloom_radius", 0))
+                bloom_strength = float(er.get("bloom_strength", 0.0))
+        else:
+            albedo_rgba = np.array(Image.open(v4d / f"{view}_albedo_detail_v4.png").convert("RGBA"))
+            normal = np.load(v4d / f"{view}_normal_v4.npy")
+            ao = np.load(v4d / f"{view}_ao_v4.npy")
+            mat_map = np.load(OUT_LIGHTING / species / "v3" / f"{view}_material_map_v3.npy")
 
         v4_images: dict[str, Image.Image] = {}
         for sc in cr4.get_v4_scenarios(cal_meta["L_cal"]):
-            rendered, _ = cr4.cel_shade_sprite_v4(
+            rendered, _ = cr4.cel_shade_sprite_v5(
                 albedo_rgba=albedo_rgba,
-                normal_v3=normal,
-                ao_v3=ao,
-                subparts_v3=subparts,
+                normal=normal,
+                ao=ao,
                 mat_map=mat_map,
                 l_cal=sc["l_cal"],
+                preset_key=sc["preset_key"],
                 l_dyn=sc["l_dyn"],
                 w_match=sc["w_match"],
-                light_color=sc["light_color"],
-                shadow_color=sc["shadow_color"],
-                deep_shadow_color=sc["deep_shadow_color"],
-                rim_color=sc["rim_color"],
-                rim_strength=sc["rim_strength"],
-                flame_strength=sc["flame_strength"],
-                armor_catchlight=sc["armor_catchlight"],
-                claw_catchlight=sc["claw_catchlight"],
+                emissive_rgba=em_f0,
+                bloom_radius=bloom_radius,
+                bloom_strength=bloom_strength,
             )
             img = Image.fromarray(rendered, mode="RGBA")
             img.save(sp_out / f"{view}_{sc['key']}.png")

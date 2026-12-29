@@ -483,6 +483,7 @@ def compute_subpart_anatomical_normal_v3(
     n3d_aligned: np.ndarray,
     mask_3d: np.ndarray,
     organic_island: np.ndarray | None = None,
+    inlaid_eye_mask: np.ndarray | None = None,
 ) -> np.ndarray:
     """
     Synthesize crisp, seamless 3D normals for a single V3 sub-part.
@@ -491,6 +492,29 @@ def compute_subpart_anatomical_normal_v3(
     area = info["area"]
     cx, cy = info["cx"], info["cy"]
     max_edt = info["max_edt"]
+
+    # Fill inlaid eye holes inside the EDT mask so eyes do NOT carve volcanic crater walls
+    # into surrounding face/cheek/armor pixels (e.g. Victini, Liepard, Samurott).
+    pmask_edt = pmask
+    if (
+        inlaid_eye_mask is not None
+        and shape_type in ("CURVED_TUBE", "OVOID_VOLUME", "HARD_ARMOR")
+        and np.any(inlaid_eye_mask)
+    ):
+        elbl, enc = label(inlaid_eye_mask, structure=CONN4)
+        pm_dil = binary_dilation(pmask, structure=CONN4)
+        pmask_edt = pmask.copy()
+        for eid in range(1, enc + 1):
+            em = elbl == eid
+            if np.any(em & pm_dil):
+                pmask_edt |= em
+        if np.any(pmask_edt != pmask):
+            # Also fill 1px internal eye-rim outline pixels lying strictly between pmask and eye
+            bridge_e = np.zeros_like(pmask)
+            pm_d = binary_dilation(pmask, structure=CONN4)
+            em_d = binary_dilation(pmask_edt & (~pmask), structure=CONN4)
+            bridge_e = (~pmask_edt) & pm_d & em_d
+            pmask_edt |= bridge_e
 
     local_n3d = _local_smooth_3d_normal(pmask, n3d_aligned, mask_3d, area, ys, xs)
 
@@ -516,7 +540,7 @@ def compute_subpart_anatomical_normal_v3(
 
     if shape_type == "HARD_ARMOR":
         rad = min(max(max_edt * 1.15, 2.2), 7.5)
-        dn = compute_edt_bevel_normals(pmask, z_bias=0.45, max_radius=rad, power=0.68, smooth_sigma=0.55)[ys, xs]
+        dn = compute_edt_bevel_normals(pmask_edt, z_bias=0.45, max_radius=rad, power=0.68, smooth_sigma=0.55)[ys, xs]
         n3d_sharp = _local_smooth_3d_normal(
             pmask, n3d_aligned, mask_3d, area, ys, xs, sigma=1.8, min_nz=0.35
         )
@@ -585,19 +609,19 @@ def compute_subpart_anatomical_normal_v3(
                 w_isl = float(np.clip((border_frac - 0.12) / 0.20, 0.0, 1.0))
 
         rad_fine = min(max(max_edt * 0.78, 2.2), 5.5)
-        rad_macro = min(max(max_edt * 1.15, 3.5), 11.5)
+        rad_macro = min(max(max_edt * 1.15, 3.5), 28.0)
         dn_fine = compute_edt_bevel_normals(
-            pmask, z_bias=0.52, max_radius=rad_fine, power=0.50, smooth_sigma=0.75
+            pmask_edt, z_bias=0.52, max_radius=rad_fine, power=0.50, smooth_sigma=0.75
         )
         dn_macro = compute_edt_bevel_normals(
-            pmask, z_bias=0.58, max_radius=rad_macro, power=0.50, smooth_sigma=1.15
+            pmask_edt, z_bias=0.58, max_radius=rad_macro, power=0.50, smooth_sigma=1.15
         )
         n_pmask = 0.48 * dn_fine[ys, xs] + 0.34 * dn_macro[ys, xs]
 
         if w_isl > 1e-3:
             isl_edt_max = float(distance_transform_edt(organic_island).max())
             irad_fine = min(max(isl_edt_max * 0.78, 2.5), 6.5)
-            irad_macro = min(max(isl_edt_max * 1.15, 4.0), 13.0)
+            irad_macro = min(max(isl_edt_max * 1.15, 4.0), 28.0)
             idn_fine = compute_edt_bevel_normals(
                 organic_island, z_bias=0.52, max_radius=irad_fine, power=0.50, smooth_sigma=0.80
             )
@@ -609,7 +633,7 @@ def compute_subpart_anatomical_normal_v3(
         else:
             n_edt = n_pmask
 
-        return normalize_vectors(n_edt + 0.18 * local_n3d)
+        return normalize_vectors(n_edt + 0.22 * local_n3d)
 
     # OVOID_VOLUME: compact rounded volumes (Charizard belly, Samurott chest, isolated head)
     # Also blend smoothly onto outline-bounded organic_island when this subpart is a flush
@@ -628,20 +652,20 @@ def compute_subpart_anatomical_normal_v3(
     nz_ov = np.sqrt(np.clip(1.0 - nx_ov**2 - ny_ov**2, 0.18, 1.0))
     n_ov = np.stack([nx_ov, ny_ov, nz_ov], axis=-1)
 
-    rad = min(max(max_edt * 0.95, 3.0), 9.0)
-    dn = compute_edt_bevel_normals(pmask, z_bias=0.55, max_radius=rad, power=0.5, smooth_sigma=0.80)
+    rad = min(max(max_edt * 1.05, 3.0), 24.0)
+    dn = compute_edt_bevel_normals(pmask_edt, z_bias=0.55, max_radius=rad, power=0.5, smooth_sigma=0.80)
     n_pm = 0.46 * n_ov + 0.38 * dn[ys, xs]
     if w_isl > 1e-3:
         isl_edt_max = float(distance_transform_edt(organic_island).max())
         irad_f = min(max(isl_edt_max * 0.80, 2.5), 7.5)
-        irad_m = min(max(isl_edt_max * 1.15, 4.0), 13.0)
+        irad_m = min(max(isl_edt_max * 1.15, 4.0), 28.0)
         idn_f = compute_edt_bevel_normals(organic_island, z_bias=0.54, max_radius=irad_f, power=0.50, smooth_sigma=0.80)
         idn_m = compute_edt_bevel_normals(organic_island, z_bias=0.58, max_radius=irad_m, power=0.50, smooth_sigma=1.15)
         n_isl = 0.48 * idn_f[ys, xs] + 0.36 * idn_m[ys, xs]
         n_base = (1.0 - w_isl) * n_pm + w_isl * n_isl
     else:
         n_base = n_pm
-    return normalize_vectors(n_base + 0.16 * local_n3d)
+    return normalize_vectors(n_base + 0.22 * local_n3d)
 
 
 def compute_seamless_contact_ao_v3(
@@ -817,6 +841,59 @@ def unify_same_color_materials(mat_map: np.ndarray, albedo_rgb: np.ndarray) -> T
     return out, reclassified_px
 
 
+def smooth_normals_coherence(
+    nrm: np.ndarray,
+    subpart_id: np.ndarray,
+    mat_map: np.ndarray,
+    valid: np.ndarray,
+    dot_thresh: float = 0.90,
+) -> np.ndarray:
+    """Edge-preserving 1-pass 3x3 bilateral normal coherence inside each (subpart, material).
+
+    Smooths tiny 3D resampling / facet ripples (±0.02..0.04) that cause 1px cel-band
+    speckles on curved surfaces (e.g. Samurott back in Sunset), while strictly blocking
+    smoothing across subpart boundaries, material borders, or sharp creases/bevels
+    (dot(N_p, N_q) < dot_thresh, ~25.8 deg at 0.90).
+    """
+    H, W, _ = nrm.shape
+    out = nrm.astype(np.float32).copy()
+    struct = valid & np.isin(mat_map, (MAT_ORGANIC, MAT_HARD_ARMOR, MAT_CLAW)) & (subpart_id > 0)
+    if not np.any(struct):
+        return out
+
+    acc = np.where(struct[..., None], out, 0.0).astype(np.float32)
+    wsum = struct.astype(np.float32)
+
+    offsets = (
+        (-1, 0, 0.45), (1, 0, 0.45), (0, -1, 0.45), (0, 1, 0.45),
+        (-1, -1, 0.22), (-1, 1, 0.22), (1, -1, 0.22), (1, 1, 0.22),
+    )
+    for dy, dx, kw in offsets:
+        y0 = max(0, -dy)
+        y1 = min(H, H - dy)
+        x0 = max(0, -dx)
+        x1 = min(W, W - dx)
+
+        p_ok = struct[y0:y1, x0:x1]
+        q_ok = struct[y0 + dy : y1 + dy, x0 + dx : x1 + dx]
+        same_sp = subpart_id[y0:y1, x0:x1] == subpart_id[y0 + dy : y1 + dy, x0 + dx : x1 + dx]
+        same_mat = mat_map[y0:y1, x0:x1] == mat_map[y0 + dy : y1 + dy, x0 + dx : x1 + dx]
+        np_v = out[y0:y1, x0:x1]
+        nq_v = out[y0 + dy : y1 + dy, x0 + dx : x1 + dx]
+        dot_pq = np.sum(np_v * nq_v, axis=-1)
+        accept = p_ok & q_ok & same_sp & same_mat & (dot_pq >= dot_thresh)
+        if np.any(accept):
+            w = accept.astype(np.float32) * kw
+            acc[y0:y1, x0:x1] += nq_v * w[..., None]
+            wsum[y0:y1, x0:x1] += w
+
+    smoothed = acc / np.maximum(wsum[..., None], 1e-6)
+    out[struct] = normalize_vectors(smoothed[struct])
+    out[valid, 2] = np.maximum(out[valid, 2], 0.30)
+    out[valid] = normalize_vectors(out[valid])
+    return out
+
+
 def process_view_v3(
     species: str,
     view: str,
@@ -903,46 +980,64 @@ def process_view_v3(
     n_anat[..., 2] = 1.0
     shape_counts: Dict[str, int] = {}
 
-    # Bridge 1px strictly-internal decorative outline pixels that have MAT_ORGANIC of the
-    # EXACT SAME MCSS part_id on opposite sides (e.g. Serperior's 1px dark-green stripe
-    # dividing back/belly along the same tail piece) so the EDT sees ONE continuous cone/tube,
-    # while keeping real silhouette outlines and cross-part overlaps strictly separated!
+    # Bridge 1px strictly-internal decorative outline pixels AND inlaid MAT_EYE holes
+    # so eyes never carve volcanic EDT craters into the face/head volume!
     bg_near = binary_dilation(~valid, structure=np.ones((3, 3), dtype=bool))
+    inlaid_eye = (mat_map == MAT_EYE) & (~bg_near)
     org_m = mat_map == MAT_ORGANIC
+    org_plus_eye = org_m | inlaid_eye
     in_out = (mat_map == MAT_OUTLINE) & (~bg_near)
     bridge_v = np.zeros((H, W), dtype=bool)
     bridge_h = np.zeros((H, W), dtype=bool)
     bridge_v[1:-1, :] = (
         in_out[1:-1, :]
-        & org_m[:-2, :]
-        & org_m[2:, :]
+        & org_plus_eye[:-2, :]
+        & org_plus_eye[2:, :]
         & (part_id[:-2, :] == part_id[2:, :])
     )
     bridge_h[:, 1:-1] = (
         in_out[:, 1:-1]
-        & org_m[:, :-2]
-        & org_m[:, 2:]
+        & org_plus_eye[:, :-2]
+        & org_plus_eye[:, 2:]
         & (part_id[:, :-2] == part_id[:, 2:])
     )
-    organic_volume = org_m | bridge_v | bridge_h
+    # Include inlaid eye components that touch MAT_ORGANIC of the same part_id
+    eye_for_org = np.zeros((H, W), dtype=bool)
+    if np.any(inlaid_eye):
+        org_dil = binary_dilation(org_m, structure=CONN4)
+        elbl, enc = label(inlaid_eye, structure=CONN4)
+        for eid in range(1, enc + 1):
+            em = elbl == eid
+            if np.any(em & org_dil):
+                eye_for_org |= em
+    organic_volume = org_m | eye_for_org | bridge_v | bridge_h
     org_lbl, _ = label(organic_volume, structure=CONN4)
 
     arm_m = mat_map == MAT_HARD_ARMOR
+    arm_plus_eye = arm_m | inlaid_eye
     bridge_v_a = np.zeros((H, W), dtype=bool)
     bridge_h_a = np.zeros((H, W), dtype=bool)
     bridge_v_a[1:-1, :] = (
         in_out[1:-1, :]
-        & arm_m[:-2, :]
-        & arm_m[2:, :]
+        & arm_plus_eye[:-2, :]
+        & arm_plus_eye[2:, :]
         & (part_id[:-2, :] == part_id[2:, :])
     )
     bridge_h_a[:, 1:-1] = (
         in_out[:, 1:-1]
-        & arm_m[:, :-2]
-        & arm_m[:, 2:]
+        & arm_plus_eye[:, :-2]
+        & arm_plus_eye[:, 2:]
         & (part_id[:, :-2] == part_id[:, 2:])
     )
-    armor_volume = arm_m | bridge_v_a | bridge_h_a
+    eye_for_arm = np.zeros((H, W), dtype=bool)
+    if np.any(inlaid_eye):
+        arm_dil = binary_dilation(arm_m, structure=CONN4)
+        elbl, enc = label(inlaid_eye, structure=CONN4)
+        for eid in range(1, enc + 1):
+            em = elbl == eid
+            if np.any(em & arm_dil):
+                eye_for_arm |= em
+    armor_volume = arm_m | eye_for_arm | bridge_v_a | bridge_h_a
     armor_lbl, _ = label(armor_volume, structure=CONN4)
 
     for sid, info in subpart_meta.items():
@@ -962,7 +1057,8 @@ def process_view_v3(
             if aid > 0:
                 org_isl = armor_lbl == aid
         n_anat[pmask] = compute_subpart_anatomical_normal_v3(
-            pmask, info, stype, n3d_aligned, mask_3d_aligned, organic_island=org_isl
+            pmask, info, stype, n3d_aligned, mask_3d_aligned,
+            organic_island=org_isl, inlaid_eye_mask=inlaid_eye,
         )
 
     # 4. Calibrate canonical top-front light L_cal & strongly condition normals per sub-part
@@ -982,6 +1078,9 @@ def process_view_v3(
         L_cal,
         corrector_weight=corrector_weight,
     )
+
+    # Edge-preserving intra-subpart normal coherence (eliminates resampling ripples / band speckles)
+    n_v3 = smooth_normals_coherence(n_v3, subpart_id, mat_map, valid, dot_thresh=0.90)
 
     # Strict unit-length & positive-Z invariants
     norms = np.linalg.norm(n_v3[valid], axis=-1)

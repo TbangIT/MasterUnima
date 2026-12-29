@@ -31,6 +31,8 @@ from typing import Dict, List, Tuple
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+import cel_shader_v5 as cs5
+
 ROOT = Path(__file__).resolve().parents[2]
 OUT_EXTRACTED = ROOT / "out" / "extracted"
 OUT_LIGHTING = ROOT / "out" / "lighting"
@@ -264,6 +266,47 @@ def gentle_pixel_art_cleanup(
     return bands, stats
 
 
+def cel_shade_sprite_v5(
+    albedo_rgba: np.ndarray,
+    normal: np.ndarray,
+    ao: np.ndarray,
+    mat_map: np.ndarray,
+    l_cal: List[float] | np.ndarray,
+    preset_key: str = "day",
+    l_dyn: List[float] | np.ndarray | None = None,
+    w_match: float | None = None,
+    dir_light_str: float = cs5.DEFAULT_DIR_LIGHT_STR,
+    emissive_rgba: np.ndarray | None = None,
+    bloom_radius: int = 0,
+    bloom_strength: float = 0.0,
+    bloom_scale: float = cs5.DEFAULT_BLOOM_SCALE,
+    composite_bloom_halo: bool = True,
+) -> Tuple[np.ndarray, Dict[str, int]]:
+    """Unified V5 luminance-aware cel-shading entry point (1:1 parity with JS shadeBuffer)."""
+    out_rgba, bloom_img, _ = cs5.shade_sprite_v5(
+        albedo_rgba=albedo_rgba,
+        normal=normal,
+        ao=ao,
+        mat_map=mat_map,
+        l_cal=l_cal,
+        preset_key=preset_key,
+        l_dyn=l_dyn,
+        w_match=w_match,
+        dir_light_on=dir_light_str > 0.001,
+        dir_light_str=dir_light_str,
+        emissive_rgba=emissive_rgba,
+        bloom_on=bloom_scale > 0.001,
+        bloom_radius=bloom_radius,
+        bloom_strength=bloom_strength,
+        bloom_scale=bloom_scale,
+        bg_mode="studio",
+        return_bloom=True,
+    )
+    if composite_bloom_halo and bloom_img is not None:
+        out_rgba = cs5.composite_screen_bloom(out_rgba, bloom_img, sigma=1.4, mat_map=mat_map)
+    return out_rgba, {"despeckled_1px": 0, "antijag_px": 0, "total_changed_px": 0}
+
+
 def cel_shade_sprite_v4(
     albedo_rgba: np.ndarray,
     normal_v3: np.ndarray,
@@ -281,304 +324,64 @@ def cel_shade_sprite_v4(
     flame_strength: float = 0.24,
     armor_catchlight: float = 0.07,
     claw_catchlight: float = 0.07,
+    preset_key: str = "day",
+    emissive_rgba: np.ndarray | None = None,
+    bloom_radius: int = 0,
+    bloom_strength: float = 0.0,
+    dir_light_str: float = cs5.DEFAULT_DIR_LIGHT_STR,
+    bloom_scale: float = cs5.DEFAULT_BLOOM_SCALE,
+    composite_bloom_halo: bool = True,
 ) -> Tuple[np.ndarray, Dict[str, int]]:
-    """
-    V4 Hybrid Matched-Light Anime Cel-Shading Renderer with Gentle Cleanup.
-    """
-    h, w, _ = albedo_rgba.shape
-    albedo = albedo_rgba[..., :3].astype(np.float32) / 255.0
-    alpha = albedo_rgba[..., 3]
-
-    L_cal = normalize_vec(l_cal)
-    L_dyn = normalize_vec(l_dyn)
-    wm = float(np.clip(w_match, 0.0, 1.0))
-
-    l_col = np.array(light_color, dtype=np.float32)[None, None, :]
-    s_col = np.array(shadow_color, dtype=np.float32)[None, None, :]
-    ds_col = np.array(deep_shadow_color, dtype=np.float32)[None, None, :]
-    r_col = np.array(rim_color, dtype=np.float32)[None, None, :]
-
-    # Normalize normals defensively
-    n_len = np.linalg.norm(normal_v3, axis=-1, keepdims=True)
-    N = np.where(
-        n_len > 1e-5,
-        normal_v3 / np.maximum(n_len, 1e-5),
-        np.array([0.0, 0.0, 1.0], dtype=np.float32),
+    """Routes V4 callers through the unified V5 luminance-aware shader."""
+    _ = (subparts_v3, light_color, shadow_color, deep_shadow_color, rim_color, rim_strength, flame_strength, armor_catchlight, claw_catchlight)
+    return cel_shade_sprite_v5(
+        albedo_rgba=albedo_rgba,
+        normal=normal_v3,
+        ao=ao_v3,
+        mat_map=mat_map,
+        l_cal=l_cal,
+        preset_key=preset_key,
+        l_dyn=l_dyn,
+        w_match=w_match,
+        dir_light_str=dir_light_str,
+        emissive_rgba=emissive_rgba,
+        bloom_radius=bloom_radius,
+        bloom_strength=bloom_strength,
+        bloom_scale=bloom_scale,
+        composite_bloom_halo=composite_bloom_halo,
     )
-    ny = N[..., 1]
-
-    # 1. Hybrid Matched-Light shading signal grounded by V3 seamless AO
-    s_matched = np.sum(N * L_cal[None, None, :], axis=-1)
-    s_dyn = np.sum(N * L_dyn[None, None, :], axis=-1)
-    s_hybrid = wm * s_matched + (1.0 - wm) * s_dyn
-    shade = s_hybrid * (0.48 + 0.52 * np.clip(ao_v3, 0.0, 1.0))
-
-    # 2. Light-aware discrete cel band quantization anchored to hybrid effective L.z
-    lz_eff = float(np.clip(wm * L_cal[2] + (1.0 - wm) * L_dyn[2], 0.25, 0.98))
-    t_mid_base = 0.02 + 0.76 * lz_eff
-
-    t_deep_1 = t_mid_base - 0.24
-    t_mid_1 = t_mid_base
-
-    t_deep_2 = t_mid_base - 0.21
-    t_mid_2 = t_mid_base + 0.03
-    t_catch_2 = min(0.95, t_mid_base + 0.20)
-
-    t_deep_3 = t_mid_base - 0.22
-    t_mid_3 = t_mid_base + 0.01
-    t_catch_3 = min(0.94, t_mid_base + 0.19)
-
-    thresholds: Dict[int, Tuple[float, ...]] = {
-        1: (t_deep_1, t_mid_1),
-        2: (t_deep_2, t_mid_2, t_catch_2),
-        3: (t_deep_3, t_mid_3, t_catch_3),
-    }
-
-    bands = np.full((h, w), 2, dtype=np.int32)
-
-    m1 = mat_map == 1
-    if np.any(m1):
-        b1 = np.where(shade < t_deep_1, 0, np.where(shade < t_mid_1, 1, 2))
-        bands[m1] = b1[m1]
-
-    m2 = mat_map == 2
-    if np.any(m2):
-        b2 = np.where(
-            shade < t_deep_2,
-            0,
-            np.where(shade < t_mid_2, 1, np.where(shade < t_catch_2, 2, 3)),
-        )
-        bands[m2] = b2[m2]
-
-    m3 = mat_map == 3
-    if np.any(m3):
-        b3 = np.where(
-            shade < t_deep_3,
-            0,
-            np.where(shade < t_mid_3, 1, np.where(shade < t_catch_3, 2, 3)),
-        )
-        bands[m3] = b3[m3]
-
-    # 3. Confidence-Gated Gentle Pixel-Art Cleanup (macro-surface adaptive, protects micro-creases)
-    bands, cleanup_stats = gentle_pixel_art_cleanup(
-        bands,
-        subparts_v3,
-        mat_map,
-        shade,
-        thresholds=thresholds,
-        confidence_margin=0.06,
-        ao_v3=ao_v3,
-    )
-
-    # 4. Apply calm, natural anime hue-shifted color ramps
-    out = np.zeros((h, w, 3), dtype=np.float32)
-
-    # Material 1: Organic matte (skin, scales, fur, wing membrane)
-    if np.any(m1):
-        c1 = np.zeros_like(albedo)
-        b0 = m1 & (bands == 0)
-        b1m = m1 & (bands == 1)
-        b2m = m1 & (bands >= 2)
-        c_deep = boost_chroma(albedo, 1.16) * ds_col
-        c_shad = boost_chroma(albedo, 1.12) * s_col
-        c_lit = albedo * l_col
-        c1[b0] = c_deep[b0]
-        c1[b1m] = c_shad[b1m]
-        c1[b2m] = c_lit[b2m]
-        out[m1] = c1[m1]
-
-    # Material 2: Hard matte armor/helmet/shell (calmer chalky-matte catchlight)
-    if np.any(m2):
-        c2 = np.zeros_like(albedo)
-        b0 = m2 & (bands == 0)
-        b1m = m2 & (bands == 1)
-        b2m = m2 & (bands == 2)
-        b3m = m2 & (bands == 3)
-        c_deep = boost_chroma(albedo, 1.10) * ds_col
-        c_shad = boost_chroma(albedo, 1.08) * s_col
-        c_lit = albedo * l_col
-        c_catch = albedo * l_col + armor_catchlight * l_col
-        c2[b0] = c_deep[b0]
-        c2[b1m] = c_shad[b1m]
-        c2[b2m] = c_lit[b2m]
-        c2[b3m] = c_catch[b3m]
-        out[m2] = c2[m2]
-
-    # Material 3: Claws / teeth
-    if np.any(m3):
-        c3 = np.zeros_like(albedo)
-        b0 = m3 & (bands == 0)
-        b1m = m3 & (bands == 1)
-        b2m = m3 & (bands == 2)
-        b3m = m3 & (bands == 3)
-        c_deep = albedo * ds_col
-        c_shad = albedo * s_col
-        c_lit = albedo * l_col
-        c_edge = albedo * l_col + claw_catchlight * l_col
-        c3[b0] = c_deep[b0]
-        c3[b1m] = c_shad[b1m]
-        c3[b2m] = c_lit[b2m]
-        c3[b3m] = c_edge[b3m]
-        out[m3] = c3[m3]
-
-    # Material 4: Eyes (crisp sclera/iris + subtle upper-eyelid shadow)
-    m4 = mat_map == 4
-    if np.any(m4):
-        eyelid_occ = np.where(ny > 0.15, 0.92, 1.0)[..., None].astype(np.float32)
-        eye_tint = 0.80 + 0.20 * l_col
-        c4 = albedo * eyelid_occ * eye_tint
-        out[m4] = c4[m4]
-
-    # Material 5: Emissive flame (100% self-lit)
-    m5 = mat_map == 5
-    if np.any(m5):
-        out[m5] = np.clip(albedo[m5] * 1.06, 0.0, 1.0)
-
-    # Material 6: Crisp dark pixel-art outlines harmonized gently with ambient tint
-    m6 = mat_map == 6
-    if np.any(m6):
-        outline_tint = 0.74 + 0.26 * s_col
-        c6 = albedo * outline_tint
-        out[m6] = c6[m6]
-
-    # Optional crisp anime silhouette rim light (Sunset / Moonlit Night)
-    if rim_strength > 0.0:
-        opaque = alpha > 16
-        e1 = np.zeros_like(opaque)
-        e1[1:-1, 1:-1] = (
-            opaque[1:-1, 1:-1]
-            & opaque[:-2, 1:-1]
-            & opaque[2:, 1:-1]
-            & opaque[1:-1, :-2]
-            & opaque[1:-1, 2:]
-        )
-        e2 = np.zeros_like(opaque)
-        e2[1:-1, 1:-1] = (
-            e1[1:-1, 1:-1]
-            & e1[:-2, 1:-1]
-            & e1[2:, 1:-1]
-            & e1[1:-1, :-2]
-            & e1[1:-1, 2:]
-        )
-        near_sil = opaque & (~e2)
-        # Rim direction follows the dynamic light direction for authentic atmosphere
-        nxy_dot_lxy = N[..., 0] * L_dyn[0] + N[..., 1] * L_dyn[1]
-        rim_domain = np.isin(mat_map, (1, 2, 3))
-        rim_raw = (
-            rim_domain & near_sil & (nxy_dot_lxy > 0.14) & (bands >= 2)
-        ).astype(np.int32)
-        rim_clean = despeckle_discrete_mask(rim_raw, subparts_v3, mat_map)
-        rim_mask = rim_clean > 0
-        if np.any(rim_mask):
-            rim_add = rim_strength * r_col * (0.35 + 0.65 * albedo)
-            out[rim_mask] += rim_add[rim_mask]
-
-    # Local warm orange cel-stepped bounce light from Emissive flame (mat == 5)
-    if np.any(m5) and flame_strength > 0.0:
-        ys, xs = np.nonzero(m5)
-        fy = float(np.mean(ys))
-        fx = float(np.mean(xs))
-        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-
-        dx = fx - xx
-        dy = yy - fy
-        dz = np.full_like(dx, 10.0)
-        dist_2d = np.sqrt(dx * dx + dy * dy)
-        inv_len = 1.0 / np.sqrt(dx * dx + dy * dy + dz * dz + 1e-6)
-        dir_x, dir_y, dir_z = dx * inv_len, dy * inv_len, dz * inv_len
-
-        ndl_flame = np.maximum(
-            0.0, N[..., 0] * dir_x + N[..., 1] * dir_y + N[..., 2] * dir_z
-        )
-        atten = np.clip(1.0 - dist_2d / 34.0, 0.0, 1.0) ** 1.45
-        bounce_raw = ndl_flame * atten
-
-        bounce_band = np.where(
-            bounce_raw > 0.30, 2, np.where(bounce_raw > 0.11, 1, 0)
-        ).astype(np.int32)
-        bounce_band = despeckle_discrete_mask(bounce_band, subparts_v3, mat_map)
-        bounce_weight = np.where(
-            bounce_band == 2, 1.0, np.where(bounce_band == 1, 0.45, 0.0)
-        ).astype(np.float32)
-        flame_col = np.array([1.00, 0.52, 0.14], dtype=np.float32)[None, None, :]
-        bounce_mask = np.isin(mat_map, (1, 2, 3)) & (bounce_band > 0)
-        if np.any(bounce_mask):
-            bounce_add = (bounce_weight[..., None] * flame_strength) * flame_col * (
-                0.28 + 0.72 * albedo
-            )
-            out[bounce_mask] += bounce_add[bounce_mask]
-
-    out_u8 = np.clip(np.round(out * 255.0), 0, 255).astype(np.uint8)
-    result = np.zeros((h, w, 4), dtype=np.uint8)
-    result[..., :3] = out_u8
-    result[..., 3] = alpha
-    return result, cleanup_stats
 
 
 def get_v4_scenarios(l_cal: List[float]) -> List[Dict]:
     l_cal_vec = normalize_vec(l_cal)
-    l_day_right = normalize_vec([0.68, 0.55, 0.48])
-    l_sunset = normalize_vec([0.72, 0.22, 0.65])
-    l_night = normalize_vec([0.58, 0.62, 0.53])
-
-    return [
-        {
-            "key": "v4_matched_soft",
-            "l_cal": l_cal_vec,
-            "l_dyn": l_cal_vec,
-            "w_match": 1.00,
-            "light_color": (1.00, 1.00, 0.99),
-            "shadow_color": (0.72, 0.70, 0.78),
-            "deep_shadow_color": (0.54, 0.52, 0.64),
-            "rim_color": (0.0, 0.0, 0.0),
-            "rim_strength": 0.0,
-            "flame_strength": 0.22,
-            "armor_catchlight": 0.07,
-            "claw_catchlight": 0.07,
-        },
-        {
-            "key": "v4_day_w45",
-            "l_cal": l_cal_vec,
-            "l_dyn": l_day_right,
-            "w_match": 0.25,
-            "light_color": (1.00, 0.99, 0.96),
-            "shadow_color": (0.72, 0.70, 0.78),
-            "deep_shadow_color": (0.54, 0.52, 0.64),
-            "rim_color": (0.0, 0.0, 0.0),
-            "rim_strength": 0.0,
-            "flame_strength": 0.24,
-            "armor_catchlight": 0.07,
-            "claw_catchlight": 0.07,
-        },
-        {
-            "key": "v4_sunset_w45",
-            "l_cal": l_cal_vec,
-            "l_dyn": l_sunset,
-            "w_match": 0.25,
-            "light_color": (0.98, 0.82, 0.66),
-            "shadow_color": (0.48, 0.42, 0.64),
-            "deep_shadow_color": (0.34, 0.29, 0.50),
-            "rim_color": (1.05, 0.72, 0.42),
-            "rim_strength": 0.22,
-            "flame_strength": 0.44,
-            "armor_catchlight": 0.06,
-            "claw_catchlight": 0.06,
-        },
-        {
-            "key": "v4_night_w45",
-            "l_cal": l_cal_vec,
-            "l_dyn": l_night,
-            "w_match": 0.25,
-            "light_color": (0.76, 0.82, 0.94),
-            "shadow_color": (0.40, 0.44, 0.64),
-            "deep_shadow_color": (0.28, 0.31, 0.48),
-            "rim_color": (0.78, 0.88, 1.05),
-            "rim_strength": 0.20,
-            "flame_strength": 0.62,
-            "armor_catchlight": 0.05,
-            "claw_catchlight": 0.05,
-        },
-    ]
+    mapping = (
+        ("v4_matched_soft", "matched"),
+        ("v4_day_w45", "day"),
+        ("v4_sunset_w45", "sunset"),
+        ("v4_night_w45", "night"),
+    )
+    scenarios: List[Dict] = []
+    for key, pkey in mapping:
+        p = cs5.PRESETS_V5[pkey]
+        l_dyn = l_cal_vec if pkey == "matched" else cs5.az_el_to_vec(p["az"], p["el"])
+        scenarios.append(
+            {
+                "key": key,
+                "preset_key": pkey,
+                "l_cal": l_cal_vec,
+                "l_dyn": l_dyn,
+                "w_match": float(p["w_match"]),
+                "light_color": tuple(p["light"]),
+                "shadow_color": tuple(p["shadow"]),
+                "deep_shadow_color": tuple(p["deep"]),
+                "rim_color": tuple(p["rim"]) if p["rim"] is not None else (0.0, 0.0, 0.0),
+                "rim_strength": float(p["rim_str"]),
+                "flame_strength": 0.0,
+                "armor_catchlight": 0.075,
+                "claw_catchlight": 0.075,
+            }
+        )
+    return scenarios
 
 
 def _render_ao_rgba(ao: np.ndarray, alpha_u8: np.ndarray) -> Image.Image:

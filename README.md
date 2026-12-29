@@ -77,14 +77,14 @@ python3 run_pipeline.py --species serperior --sheets
 
 ### 3. Export `.esr` Packs for Eidos
 ```bash
-python3 export_eidos_assets.py --out ../eidos_data/remaster
+python3 export_eidos_assets.py --out ../eidos_data/remaster --verify
 ```
 
 ---
 
 ## Eidos Runtime Integration
 
-- **Binary Packs (`.esr` / `ESR1`)**: Each `<monsno>[_f]_<front|back>.esr` bundles a 52-byte header (including a 64-bit FNV-1a opaque-alpha hash for `O(1)` runtime lookup, calibrated `L_cal`, and `flame_uv`) plus 4 GPU-ready RGBA8 payloads (atlas albedo, atlas normal/AO/material, assembled frame-0 albedo, assembled frame-0 normal/AO/material).
+- **Binary Packs (`.esr` / `ESR2`)**: Each `<monsno>[_f]_<front|back>.esr` bundles a 64-byte header (`flags` bitmask for `is_back` / `is_female` / `has_emissive`, 64-bit FNV-1a opaque-alpha hash for `O(1)` runtime lookup, calibrated `L_cal`, `flame_uv`, `bloom_radius`, `bloom_strength`, and emissive pixel counts), 4 base RGBA8 payloads (atlas albedo, atlas normal/AO/material, assembled frame-0 albedo, assembled frame-0 normal/AO/material), plus 2 conditional emissive RGBA8 payloads (`atlas_emissive`, `asm_emissive`) when `flags & 4`. Use `--verify` for round-trip verification. *(Eidos's runtime loader will need updating from `ESR1` to `ESR2` to consume emissive payloads.)*
 - **Multi-Backend GPU Support**: Works across **OpenGL / GLES3** and **SDL3 GPU** (**Vulkan**, **D3D12**, **Metal**), and on **Android** via `$EIDOS_PUBLIC_DIR/remaster`.
 - **Clean Battle Effects**: Monochrome ground shadows and hit/status flashes are automatically excluded from normal-mapped relighting.
 - **In-Game Controls**: Toggle relighting under **`Extras -> Sprite relighting`** and switch time-of-day presets under **`Sprite lighting`** (`Auto` / `Day` / `Sunset` / `Night`).

@@ -59,10 +59,10 @@ python3 run_pipeline.py --species <last_name> --stage demo
 # Lightweight animated V5 viewer (60 FPS MCSS, no base64 inside HTML):
 python3 src/render/build_pilot_animated_demo.py
 ```
-- **Recommended Render / Preview Defaults** (built into all viewers and studio sheets):
-  - **Presets**: `fixed` (`w_match = 0.35`), `matched` (`w_match = 1.00`), **`day` / `sunset` / `night` (`w_match = 0.25`)**.
-  - **Dir Light Intensity**: **`0.10`** (subtle material-distinct grazing rim).
-  - **Bloom Intensity**: **`0.40×`** (dual-lobe screen bloom + normal-facing bounce `max(0.25, dot(N, dir_to_emissive))`).
+- **Recommended Render / Preview Defaults** (single source of truth in `src/render/cel_shader_v5.py`, `0/255` Python↔JS parity):
+  - **Presets**: `fixed` (`w_match = 0.35`, `bloom_mult = 0.35`), `matched` (`w_match = 1.00`, `bloom_mult = 0.25`), **`day` (`0.25`) / `sunset` (`0.70`) / `night` (`1.00`) with `w_match = 0.25`**.
+  - **Dir Light Intensity**: **`0.14`** (material-distinct grazing rim: `mat 2/3`: `1.25 + 0.35·dark_t`, `mat 1`: `0.55`).
+  - **Bloom Intensity**: **`0.40×`** (protected dual-lobe screen bloom: zero spill/halo on `MAT_OUTLINE (6)` and `MAT_EYE (4)`, `0.65·facing` body spill, `0.35×` screen halo on non-emissive body).
 - **1-Block Gate Telemetry**: `verify_gates` prints `static`, `IoU_3d`, `conf`, `r_raw`, `AO(mean/p10/std)`, `border=A/B`, `em=b/s`, `eye_d`, `splits=0`, `atlas=100%` per view.
 - **Visual Audit (1 compact image)**: inspect `out/lighting/<name>/v4_detail/debug_audit_strip.png` (`960×352`, 2×6: `Vanilla | De-Shaded | Shadow | Normal V5 | AO V5 | Det+Emissive` for Front & Back).
 - **Direct HTML Automation Hooks**:
@@ -71,9 +71,9 @@ python3 src/render/build_pilot_animated_demo.py
 
 ### 4. Export `.esr` Binary Packs for Eidos Runtime
 ```bash
-python3 export_eidos_assets.py --out ../eidos_data/remaster
+python3 export_eidos_assets.py --out ../eidos_data/remaster --verify
 ```
-- Prefers `v5_atlas/` when present and packs `<monsno>[_f]_<front|back>.esr` (`ESR1` header + FNV-1a 64-bit `atlas_alpha_hash` + `L_cal` + `flame_uv` + 4 RGBA8 textures).
+- Prefers `v5_atlas/` when present and packs `<monsno>[_f]_<front|back>.esr` (`ESR2` 64-byte header + `flags` (`is_back | is_female | has_emissive`) + FNV-1a 64-bit `atlas_alpha_hash` + `L_cal` + `flame_uv` + bloom metadata + 4 base RGBA8 textures + conditional `atlas_emissive`/`asm_emissive` RGBA8 payloads).
 
 ---
 
@@ -90,7 +90,7 @@ All internal paths resolve relative to the repository root (`src/paths.py`). Con
 - `configs/<species>.json` — declarative per-Pokémon configs (`160` files)
 - `inspect_species.py` — onboarding inspector (`--init-config`, NCEC eye-delta, HSV ramps, `EMISSIVE?`, Step A/A0)
 - `run_pipeline.py` — single-species pipeline + 2×6 strip + 1-block telemetry + deterministic gates
-- `export_eidos_assets.py` — packs assets (preferring `v5_atlas/`) into `.esr` (`ESR1`) binary packs
-- `src/` — core engine (`paths.py`, `extractor/extract_bw_sprites.py`, `model3d/*`, `lighting/deshade_and_normal.py`, `lighting/sculpt_v3.py`, `lighting/preserve_micro_details.py`, `lighting/atlas_cells.py`, `lighting/emissive_zones.py`, `render/cel_render_v4_hybrid.py`, `render/build_pilot_animated_demo.py`, `render/build_interactive_demo.py`)
+- `export_eidos_assets.py` — packs assets (preferring `v5_atlas/`) into `.esr` (`ESR2`, `--verify`) binary packs
+- `src/` — core engine (`paths.py`, `extractor/extract_bw_sprites.py`, `model3d/*`, `lighting/deshade_and_normal.py`, `lighting/sculpt_v3.py`, `lighting/preserve_micro_details.py`, `lighting/atlas_cells.py`, `lighting/emissive_zones.py`, `render/cel_shader_v5.py`, `render/cel_render_v4_hybrid.py`, `render/build_pilot_animated_demo.py`, `render/build_interactive_demo.py`)
 - `demo/` — generated HTML5 simulators (gitignored)
 - `out/` — generated per-species intermediate and final assets (gitignored)

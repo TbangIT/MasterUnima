@@ -19,15 +19,40 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 DEMO_DIR = ROOT / "demo"
+CONFIGS_DIR = ROOT / "configs"
 OUT_HTML = DEMO_DIR / "pilot_animated.html"
 OUT_DATA_JS = DEMO_DIR / "pilot_data.js"
 
-PILOT_SPECIES = [
-    ("liepard", "Liepard", 510),
-    ("golurk", "Golurk", 623),
-    ("emboar", "Emboar", 500),
-    ("zekrom", "Zekrom", 644),
-]
+
+def discover_v5_species() -> list[tuple[str, str, int]]:
+    """Auto-discover all species with complete v5_atlas/ front+back outputs, sorted by monsno."""
+    lighting_dir = ROOT / "out" / "lighting"
+    found: list[tuple[int, str, str]] = []
+    if not lighting_dir.is_dir():
+        return []
+    for sp_dir in sorted(lighting_dir.iterdir()):
+        if not sp_dir.is_dir():
+            continue
+        v5_dir = sp_dir / "v5_atlas"
+        ext_dir = ROOT / "out" / "extracted" / sp_dir.name
+        if not (
+            (v5_dir / "front_atlas_albedo_v5.png").is_file()
+            and (v5_dir / "back_atlas_albedo_v5.png").is_file()
+            and (ext_dir / "front_mcss_anim.json").is_file()
+            and (ext_dir / "back_mcss_anim.json").is_file()
+        ):
+            continue
+        cfg_p = CONFIGS_DIR / f"{sp_dir.name}.json"
+        if cfg_p.is_file():
+            cfg = json.loads(cfg_p.read_text(encoding="utf-8"))
+            monsno = int(cfg.get("monsno", 9999))
+            dname = str(cfg.get("display_name", sp_dir.name.title()))
+        else:
+            monsno = 9999
+            dname = sp_dir.name.title()
+        found.append((monsno, sp_dir.name, dname))
+    found.sort(key=lambda t: (t[0], t[1]))
+    return [(sp, dname, monsno) for monsno, sp, dname in found]
 
 
 def _b64(arr: np.ndarray) -> str:
@@ -149,8 +174,8 @@ HTML_SOURCE = r"""<!DOCTYPE html>
 <!-- [02] DOM_LAYOUT -->
 <header>
   <div>
-    <h1>MasterUnima Pilot — Animated MCSS V5 Viewer</h1>
-    <div class="sub">Liepard (#510) • Golurk (#623) • Emboar (#500) • Zekrom (#644) — 3D Battle Backdrops + Normal Key-Light + Smooth Screen Bloom</div>
+    <h1>MasterUnima — Animated MCSS V5 Viewer</h1>
+    <div class="sub">Auto-discovered V5 Species — 3D Battle Backdrops + Luminance-Aware Cel Shader + True-Color Bloom</div>
   </div>
   <div class="badge" id="perfBadge">Ready • 0.0 ms</div>
 </header>
@@ -158,12 +183,7 @@ HTML_SOURCE = r"""<!DOCTYPE html>
 <main>
   <section class="stage-card">
     <div class="toolbar">
-      <div class="btn-group" id="speciesBtns">
-        <button data-sp="liepard">#510 Liepard</button>
-        <button data-sp="golurk">#623 Golurk</button>
-        <button data-sp="emboar">#500 Emboar</button>
-        <button data-sp="zekrom" class="active">#644 Zekrom</button>
-      </div>
+      <div class="btn-group" id="speciesBtns"></div>
       <div class="btn-group" id="viewBtns">
         <button data-view="front" class="active">Front</button>
         <button data-view="back">Back</button>
@@ -260,8 +280,8 @@ HTML_SOURCE = r"""<!DOCTYPE html>
         <button id="dirLightBtn" class="active">💡 Dir Light: ON</button>
       </div>
       <div class="slider-row">
-        <div class="slider-head"><span>Dir Light Intensity</span><span class="val" id="dirLightVal">0.10</span></div>
-        <input id="dirLightSlider" type="range" min="0" max="1.5" step="0.05" value="0.10" />
+        <div class="slider-head"><span>Dir Light Intensity</span><span class="val" id="dirLightVal">0.14</span></div>
+        <input id="dirLightSlider" type="range" min="0" max="1.5" step="0.02" value="0.14" />
       </div>
       <div class="slider-row">
         <div class="slider-head"><span>Bloom Intensity</span><span class="val" id="bloomVal">0.40×</span></div>
@@ -333,18 +353,19 @@ for (const item of window.PILOT_DATA) {
 }
 
 const PRESETS = {
-  fixed:   { name: "Fixed",   az: 0,   el: 55, wMatch: 0.35, bright: 1.10, aoWeight: 0.56, bloomMult: 0.90, light: [1.00, 1.00, 0.99], shadow: [0.72, 0.70, 0.78], deep: [0.54, 0.52, 0.64], rim: null, rimStr: 0.0 },
-  day:     { name: "Day",     az: 48,  el: 35, wMatch: 0.25, bright: 1.00, aoWeight: 0.52, bloomMult: 0.85, light: [1.00, 0.99, 0.96], shadow: [0.72, 0.70, 0.78], deep: [0.54, 0.52, 0.64], rim: null, rimStr: 0.0 },
-  sunset:  { name: "Sunset",  az: 50,  el: 14, wMatch: 0.25, bright: 1.00, aoWeight: 0.52, bloomMult: 1.25, light: [0.98, 0.82, 0.66], shadow: [0.48, 0.42, 0.64], deep: [0.34, 0.29, 0.50], rim: [1.14, 0.74, 0.42], rimStr: 0.22 },
-  night:   { name: "Night",   az: -38, el: 44, wMatch: 0.25, bright: 1.00, aoWeight: 0.52, bloomMult: 1.55, light: [0.76, 0.82, 0.94], shadow: [0.40, 0.44, 0.64], deep: [0.28, 0.31, 0.48], rim: [0.74, 0.86, 1.05], rimStr: 0.20 },
-  matched: { name: "Matched", az: 0,   el: 30, wMatch: 1.00, bright: 1.00, aoWeight: 0.52, bloomMult: 0.80, light: [1.00, 1.00, 0.99], shadow: [0.72, 0.70, 0.78], deep: [0.54, 0.52, 0.64], rim: null, rimStr: 0.0 },
+  fixed:   { name: "Fixed",   az: 0,   el: 55, wMatch: 0.35, bright: 1.10, aoWeight: 0.56, bloomMult: 0.35, light: [1.02, 1.02, 1.00], shadow: [0.74, 0.72, 0.80], deep: [0.56, 0.54, 0.66], rim: null, rimStr: 0.0 },
+  day:     { name: "Day",     az: 48,  el: 35, wMatch: 0.25, bright: 1.00, aoWeight: 0.52, bloomMult: 0.25, light: [1.00, 0.99, 0.96], shadow: [0.72, 0.70, 0.78], deep: [0.54, 0.52, 0.64], rim: null, rimStr: 0.0 },
+  sunset:  { name: "Sunset",  az: 50,  el: 14, wMatch: 0.25, bright: 1.00, aoWeight: 0.52, bloomMult: 0.70, light: [0.98, 0.82, 0.66], shadow: [0.48, 0.42, 0.64], deep: [0.34, 0.29, 0.50], rim: [1.05, 0.72, 0.42], rimStr: 0.22 },
+  night:   { name: "Night",   az: -38, el: 44, wMatch: 0.25, bright: 1.00, aoWeight: 0.52, bloomMult: 1.00, light: [0.76, 0.82, 0.94], shadow: [0.40, 0.44, 0.64], deep: [0.28, 0.31, 0.48], rim: [0.78, 0.88, 1.05], rimStr: 0.20 },
+  matched: { name: "Matched", az: 0,   el: 30, wMatch: 1.00, bright: 1.00, aoWeight: 0.52, bloomMult: 0.25, light: [1.00, 1.00, 0.99], shadow: [0.72, 0.70, 0.78], deep: [0.54, 0.52, 0.64], rim: null, rimStr: 0.0 },
 };
 
 const state = {
-  species: "zekrom", view: "front", mode: "sprite", layer: "cel",
+  species: ENTRIES["zekrom_front"] ? "zekrom" : window.PILOT_DATA[0].species,
+  view: "front", mode: "sprite", layer: "cel",
   preset: "day", blink: "auto", mcOverride: -1,
   bloom: true, bloomScale: 0.40, bg: "indoor",
-  dirLight: true, dirLightStr: 0.10,
+  dirLight: true, dirLightStr: 0.14,
   playing: true, speed: 1.0, frame: 0.0,
   az: 48, el: 35, wMatch: 0.25, bright: 1.0, aoWeight: 0.52, zoom: 4,
   orbit: false,
@@ -544,7 +565,7 @@ function blurSeparable(em, w, h, x0, y0, bw, bh, radius, sigmaScale) {
   return [outR, outG, outB];
 }
 
-function applyColoredBloom(out, bloomImg, em, nrm, w, h, radius, strength, todMult) {
+function applyColoredBloom(out, bloomImg, em, nrm, w, h, radius, strength, todMult, mat = null) {
   const gain = strength * todMult;
   if (radius <= 0 || gain <= 0.005) return null;
   let minX = w, minY = h, maxX = -1, maxY = -1;
@@ -568,7 +589,6 @@ function applyColoredBloom(out, bloomImg, em, nrm, w, h, radius, strength, todMu
   const y0 = Math.max(0, minY - rWide), y1 = Math.min(h - 1, maxY + rWide);
   const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
 
-  // Dual-lobe separable colored bloom: orientation-weighted spill on body + omnidirectional air halo
   const [tR, tG, tB] = blurSeparable(em, w, h, x0, y0, bw, bh, rTight, 0.55);
   const [wR, wG, wB] = blurSeparable(em, w, h, x0, y0, bw, bh, rWide, 0.45);
   const eField = new Float32Array(bw * bh);
@@ -586,10 +606,11 @@ function applyColoredBloom(out, bloomImg, em, nrm, w, h, radius, strength, todMu
       const bb = 0.65 * tB[ti] + 0.65 * wB[ti];
       const maxB = Math.max(br, bg, bb);
       if (maxB <= 0.002) continue;
-      const oi = (y * w + x) * 4;
-      if (out[oi + 3] > 0) {
-        // Screen-additive spill onto adjacent opaque pixels weighted by normal facing toward emissive source
-        let k = gain * 0.35;
+      const pxIdx = y * w + x;
+      const oi = pxIdx * 4;
+      const canSpill = mat ? (mat[pxIdx] !== 6 && mat[pxIdx] !== 4) : true;
+      if (out[oi + 3] > 0 && canSpill) {
+        let k = gain * 0.20;
         if (em[oi + 3] === 0) {
           const lxM = lx > 0 ? lx - 1 : 0, lxP = lx + 1 < bw ? lx + 1 : bw - 1;
           const lyM = ly > 0 ? ly - 1 : 0, lyP = ly + 1 < bh ? ly + 1 : bh - 1;
@@ -600,18 +621,17 @@ function applyColoredBloom(out, bloomImg, em, nrm, w, h, radius, strength, todMu
           if (gLen > 1e-4) {
             const dz = gLen * 0.65;
             const inv = 1.0 / Math.hypot(gx, gy, dz);
-            const oi3 = (y * w + x) * 3;
+            const oi3 = pxIdx * 3;
             facing = Math.max(0.25, nrm[oi3] * (gx * inv) + nrm[oi3 + 1] * (gy * inv) + nrm[oi3 + 2] * (dz * inv));
           }
-          k = gain * 1.30 * facing;
+          k = gain * 0.65 * facing;
         }
         out[oi]     = Math.round(clamp01(out[oi] / 255.0 + br * k) * 255);
         out[oi + 1] = Math.round(clamp01(out[oi + 1] / 255.0 + bg * k) * 255);
         out[oi + 2] = Math.round(clamp01(out[oi + 2] / 255.0 + bb * k) * 255);
       }
-      // Smooth wide atmospheric halo written to separate screen-blended bloomCanvas
       if (bloomImg) {
-        const a = clamp01(Math.pow(maxB, 0.68) * gain * 1.40);
+        const a = clamp01(Math.pow(maxB, 0.85) * gain * 0.85);
         if (a > 0.012) {
           const norm = 1.0 / (maxB + 0.06);
           bloomImg[oi]     = Math.round(clamp01(br * norm) * 255);
@@ -626,7 +646,9 @@ function applyColoredBloom(out, bloomImg, em, nrm, w, h, radius, strength, todMu
 }
 
 function shadeBuffer(buf, entry) {
-  const lCal = entry.l_cal;
+  const _lc0 = entry.l_cal;
+  const _lci = 1 / (Math.hypot(_lc0[0], _lc0[1], _lc0[2]) || 1);
+  const lCal = [_lc0[0] * _lci, _lc0[1] * _lci, _lc0[2] * _lci];
   const { w, h, alb, em, nrm, ao, mat } = buf;
   const nPx = w * h;
   const out = new Uint8ClampedArray(nPx * 4);
@@ -670,13 +692,17 @@ function shadeBuffer(buf, entry) {
   let ez = wm * lCal[2] + (1 - wm) * lDyn[2];
   const eInv = 1 / (Math.hypot(ex, ey, ez) || 1);
   ex *= eInv; ey *= eInv; ez *= eInv;
-  const ezPos = Math.max(0, ez);
-  const tMidBase = 0.24 + 0.54 * ezPos;
-  const tDeepBase = Math.max(0.02, tMidBase - 0.26);
-  const tCatchBase = Math.min(0.93, tMidBase + 0.22);
+  const ezPos = Math.max(0.15, Math.min(0.98, ez));
+  const tMidBase = 0.20 + 0.56 * ezPos;
+  const tDeepBase = Math.max(0.04, tMidBase - 0.26);
+  const tCatchBase = Math.min(0.93, tMidBase + 0.20);
+  const soft = 0.022;
   const backRimAmt = smoothstep(0.35, -0.55, lDyn[2]) * (1 - wm * 0.65);
   const aoW = state.aoWeight;
   const lCol = [p.light[0]*state.bright, p.light[1]*state.bright, p.light[2]*state.bright];
+  const lLuma = 0.299*lCol[0] + 0.587*lCol[1] + 0.114*lCol[2];
+  const sLuma = Math.max(0.001, 0.299*p.shadow[0] + 0.587*p.shadow[1] + 0.114*p.shadow[2]);
+  const dsLuma = Math.max(0.001, 0.299*p.deep[0] + 0.587*p.deep[1] + 0.114*p.deep[2]);
 
   // Fast 2px distance-to-transparency mask so inner structural pixels right inside the 1px black outline catch rim light
   const nearSil = new Uint8Array(nPx);
@@ -720,33 +746,86 @@ function shadeBuffer(buf, entry) {
         const nx = nrm[i*3], ny = nrm[i*3+1], nz = nrm[i*3+2];
         const sHyb = wm * (nx*lCal[0]+ny*lCal[1]+nz*lCal[2]) + (1-wm) * (nx*lDyn[0]+ny*lDyn[1]+nz*lDyn[2]);
         const sh = sHyb * ((1 - aoW) + aoW * ao[i]);
-        const off = m === 2 ? 0.03 : 0.0;
-        let bi = 0;
-        if (sh >= tMidBase + off) bi = 2;
-        else if (sh >= tDeepBase + off) bi = 1;
-        if ((m === 2 || m === 3) && sh >= tCatchBase + (m === 2 ? 0 : -0.02)) bi = 3;
         const luma = 0.299*ar + 0.587*ag + 0.114*ab;
-        if (bi === 0) {
-          const sat = m === 1 ? 1.16 : 1.10;
-          r = clamp01(luma + (ar-luma)*sat) * p.deep[0];
-          g = clamp01(luma + (ag-luma)*sat) * p.deep[1];
-          b = clamp01(luma + (ab-luma)*sat) * p.deep[2];
-        } else if (bi === 1) {
-          const sat = m === 1 ? 1.14 : 1.08;
-          r = clamp01(luma + (ar-luma)*sat) * p.shadow[0];
-          g = clamp01(luma + (ag-luma)*sat) * p.shadow[1];
-          b = clamp01(luma + (ab-luma)*sat) * p.shadow[2];
-        } else if (bi === 2) {
-          r = ar * lCol[0]; g = ag * lCol[1]; b = ab * lCol[2];
-        } else {
-          r = ar * lCol[0] + 0.07 * lCol[0];
-          g = ag * lCol[1] + 0.07 * lCol[1];
-          b = ab * lCol[2] + 0.07 * lCol[2];
-        }
-        // Dedicated normal-map 3D-HD Border Rim & Raised Ridge Key-Light (material-distinct)
+        const darkT = 1.0 - smoothstep(0.06, 0.38, luma);
+        const hiW = smoothstep(0.76, 0.96, luma);
+        const isHard = (m === 2 || m === 3);
+        const off = m === 2 ? 0.025 : (m === 3 ? 0.010 : 0.0);
+
+        const wShad = smoothstep(tDeepBase + off - soft, tDeepBase + off + soft, sh);
+        const wLit = smoothstep(tMidBase + off - soft, tMidBase + off + soft, sh);
+        const wCatch = smoothstep(tCatchBase - soft, tCatchBase + soft, sh);
+
+        // Hue-safe shadow tinting (zero olive-green golds/yellows under cool shadows)
+        const warmY = smoothstep(0.08, 0.35, ar - ab) * smoothstep(0.28, 0.65, ag);
+        const wyK = warmY * 0.60;
+        const sSafeR = p.shadow[0] + (sLuma * 1.04 - p.shadow[0]) * wyK;
+        const sSafeG = p.shadow[1] + (sLuma * 0.96 - p.shadow[1]) * wyK;
+        const sSafeB = p.shadow[2] + (sLuma * 0.92 - p.shadow[2]) * wyK;
+        const dsSafeR = p.deep[0] + (dsLuma * 1.04 - p.deep[0]) * wyK;
+        const dsSafeG = p.deep[1] + (dsLuma * 0.96 - p.deep[1]) * wyK;
+        const dsSafeB = p.deep[2] + (dsLuma * 0.92 - p.deep[2]) * wyK;
+
+        // Explicit proportional darkening floor (ZERO flat additive gray washout!)
+        const deepMin = 0.36 + 0.30 * darkT;
+        const shadMin = 0.50 + 0.28 * darkT;
+        const dl = Math.max(0.299*dsSafeR + 0.587*dsSafeG + 0.114*dsSafeB, 1e-4);
+        const sl = Math.max(0.299*sSafeR + 0.587*sSafeG + 0.114*sSafeB, 1e-4);
+        const dsScale = Math.max(1.0, deepMin / dl);
+        const sScale = Math.max(1.0, shadMin / sl);
+        const dsEffR = dsSafeR * dsScale, dsEffG = dsSafeG * dsScale, dsEffB = dsSafeB * dsScale;
+        const sEffR = sSafeR * sScale, sEffG = sSafeG * sScale, sEffB = sSafeB * sScale;
+
+        const satDeep = m === 1 ? 1.16 : (m === 2 ? 1.10 : 1.00);
+        const satShad = m === 1 ? 1.14 : (m === 2 ? 1.08 : 1.00);
+        const hiShadScale = 1.0 - 0.06 * hiW;
+
+        const d0 = clamp01(luma + (ar-luma)*satDeep), d1 = clamp01(luma + (ag-luma)*satDeep), d2 = clamp01(luma + (ab-luma)*satDeep);
+        const s0 = clamp01(luma + (ar-luma)*satShad), s1 = clamp01(luma + (ag-luma)*satShad), s2 = clamp01(luma + (ab-luma)*satShad);
+
+        const cDeepR = d0 * dsEffR * hiShadScale;
+        const cDeepG = d1 * dsEffG * hiShadScale;
+        const cDeepB = d2 * dsEffB * hiShadScale;
+        const cShadR = s0 * sEffR * hiShadScale;
+        const cShadG = s1 * sEffG * hiShadScale;
+        const cShadB = s2 * sEffB * hiShadScale;
+
+        // Proportional lit band lifting on dark materials (keeps Night dark armor crisp)
+        const lMin = 0.80 + 0.16 * darkT;
+        const lDarkBoost = Math.max(1.0, lMin / Math.max(lLuma, 1e-4));
+        const lScale = 1.0 + (lDarkBoost - 1.0) * (darkT * (isHard ? 0.85 : 0.45));
+        const lLitR = lCol[0] * lScale, lLitG = lCol[1] * lScale, lLitB = lCol[2] * lScale;
+
+        const lNeuR = 0.65 * lCol[0] + 0.35 * lLuma;
+        const lNeuG = 0.65 * lCol[1] + 0.35 * lLuma;
+        const lNeuB = 0.65 * lCol[2] + 0.35 * lLuma;
+        const lEffR = lLitR + (lNeuR - lLitR) * (hiW * 0.35);
+        const lEffG = lLitG + (lNeuG - lLitG) * (hiW * 0.35);
+        const lEffB = lLitB + (lNeuB - lLitB) * (hiW * 0.35);
+        const litHead = 1.0 - 0.06 * hiW;
+        const cLitR = ar * lEffR * litHead;
+        const cLitG = ag * lEffG * litHead;
+        const cLitB = ab * lEffB * litHead;
+
+        // Material-strict catchlight (hard armor/claws gleam; dark matte fur stays rich!)
+        const catchAmt = isHard ? (0.075 + 0.055 * darkT + 0.030 * hiW) : (0.035 * hiW);
+        const cCatchR = cLitR + catchAmt * lEffR;
+        const cCatchG = cLitG + catchAmt * lEffG;
+        const cCatchB = cLitB + catchAmt * lEffB;
+
+        r = cDeepR + (cShadR - cDeepR) * wShad;
+        g = cDeepG + (cShadG - cDeepG) * wShad;
+        b = cDeepB + (cShadB - cDeepB) * wShad;
+        r = r + (cLitR - r) * wLit;
+        g = g + (cLitG - g) * wLit;
+        b = b + (cLitB - b) * wLit;
+        r = r + (cCatchR - r) * wCatch;
+        g = g + (cCatchG - g) * wCatch;
+        b = b + (cCatchB - b) * wCatch;
+
+        // Material-distinct grazing rim (Dir Light)
         if (state.dirLight && state.dirLightStr > 0.001) {
-          const isHard = (m === 2 || m === 3);
-          const matRimMult = isHard ? 1.12 : 0.72;
+          const matRimMult = isHard ? (1.25 + 0.35 * darkT) : 0.55;
           const lxyLen = Math.hypot(lDyn[0], lDyn[1]);
           const lx2 = lxyLen > 0.08 ? lDyn[0] / lxyLen : lDyn[0];
           const ly2 = lxyLen > 0.08 ? lDyn[1] / lxyLen : lDyn[1];
@@ -758,7 +837,7 @@ function shadeBuffer(buf, entry) {
           const ridgeRim = graze * Math.pow(dirXY, isHard ? 1.05 : 1.30) * (isHard ? 1.30 : 1.05);
           const rimRaw = Math.max(silRim, ridgeRim) * smoothstep(0.38, 0.82, ao[i]);
           const rimMask = smoothstep(0.12, 0.50, rimRaw);
-          if (rimMask > 0.005) {
+          if (rimMask > 0.0) {
             const keyCol = state.bg === "indoor" ? [0.68, 0.98, 1.08]
                          : state.bg === "outdoor_night" ? [0.70, 0.88, 1.15]
                          : lCol;
@@ -774,11 +853,21 @@ function shadeBuffer(buf, entry) {
           const baseRim = p.rim && (nx*ex + ny*ey > 0.14 && sh > 0.20) ? p.rimStr : 0;
           const dynRim = backRimAmt > 0.01 ? backRimAmt * 0.42 : 0;
           const tr = Math.max(baseRim, dynRim);
-          if (tr > 0.005) {
+          if (tr > 0.0) {
             r += tr * rimCol[0] * (0.38 + 0.62 * ar);
             g += tr * rimCol[1] * (0.38 + 0.62 * ag);
             b += tr * rimCol[2] * (0.38 + 0.62 * ab);
           }
+        }
+        // Final global hue-preserving luminance guardrail clamp (Paletti)
+        const yCur = 0.299*r + 0.587*g + 0.114*b;
+        const yMin = luma * (0.32 + 0.30 * darkT);
+        const yMax = Math.min(1.0, luma * (1.36 - 0.18 * hiW) + (isHard ? 0.14 : 0.05));
+        if (yCur > 1e-4) {
+          let sc = 1.0;
+          if (yCur < yMin) sc = yMin / yCur;
+          else if (yCur > yMax) sc = yMax / yCur;
+          r *= sc; g *= sc; b *= sc;
         }
       }
       out[i*4] = Math.round(clamp01(r)*255); out[i*4+1] = Math.round(clamp01(g)*255);
@@ -788,7 +877,7 @@ function shadeBuffer(buf, entry) {
   let bloomImg = null, emColor = null;
   if (state.bloom && state.bloomScale > 0.001 && entry.has_emissive && entry.bloom_radius > 0) {
     bloomImg = new Uint8ClampedArray(nPx * 4);
-    emColor = applyColoredBloom(out, bloomImg, em, nrm, w, h, entry.bloom_radius, entry.bloom_strength * state.bloomScale, p.bloomMult || 0.85);
+    emColor = applyColoredBloom(out, bloomImg, em, nrm, w, h, entry.bloom_radius, entry.bloom_strength * state.bloomScale, p.bloomMult || 0.50, mat);
   }
   return { out, bloomImg, emColor, lEff: [ex, ey, ez] };
 }
@@ -860,19 +949,21 @@ function drawBackdrop(emColor) {
     const gy = hy + (H - hy) * Math.pow(r / 4, 1.55);
     ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
   }
-  const lx = lC.getBoundingClientRect().left - rect.left + lC.width * 0.5 * state.zoom;
-  const ly = lC.getBoundingClientRect().top - rect.top + (104 / 128) * lC.height * state.zoom;
+  const lx = lC.getBoundingClientRect().left - rect.left + lC.width * 0.5;
+  const ly = lC.getBoundingClientRect().top - rect.top + (104 / 128) * lC.height;
   const sr = 28 * state.zoom;
   if (Number.isFinite(lx) && Number.isFinite(ly)) {
     const sg = ctx.createRadialGradient(lx, ly, 4, lx, ly, sr);
     sg.addColorStop(0, "rgba(0,0,0,0.48)"); sg.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = sg; ctx.beginPath(); ctx.ellipse(lx, ly, sr * 1.1, sr * 0.30, 0, 0, Math.PI * 2); ctx.fill();
     if (state.bloom && state.bloomScale > 0.001 && emColor) {
-      const aFloor = (state.bg === "outdoor_day" ? 0.16 : state.bg === "indoor" ? 0.30 : 0.42) * Math.min(1.5, state.bloomScale);
-      const eg = ctx.createRadialGradient(lx, ly, 4, lx, ly, sr * 1.45);
-      eg.addColorStop(0, `rgba(${emColor[0]},${emColor[1]},${emColor[2]},${aFloor})`);
-      eg.addColorStop(1, `rgba(${emColor[0]},${emColor[1]},${emColor[2]},0)`);
-      ctx.fillStyle = eg; ctx.beginPath(); ctx.ellipse(lx, ly, sr * 1.45, sr * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+      const aFloor = (state.bg === "outdoor_day" ? 0.10 : state.bg === "indoor" ? 0.20 : 0.28) * Math.min(1.5, state.bloomScale);
+      const eg = ctx.createRadialGradient(lx, ly, 2, lx, ly, sr * 1.75);
+      eg.addColorStop(0.0,  `rgba(${emColor[0]},${emColor[1]},${emColor[2]},${aFloor.toFixed(3)})`);
+      eg.addColorStop(0.42, `rgba(${emColor[0]},${emColor[1]},${emColor[2]},${(aFloor * 0.42).toFixed(3)})`);
+      eg.addColorStop(0.75, `rgba(${emColor[0]},${emColor[1]},${emColor[2]},${(aFloor * 0.12).toFixed(3)})`);
+      eg.addColorStop(1.0,  `rgba(${emColor[0]},${emColor[1]},${emColor[2]},0)`);
+      ctx.fillStyle = eg; ctx.beginPath(); ctx.ellipse(lx, ly, sr * 1.75, sr * 0.50, 0, 0, Math.PI * 2); ctx.fill();
     }
   }
 }
@@ -905,24 +996,133 @@ function rebuildMcButtons(entry) {
   }
 }
 
+const _tmpCellC = document.createElement("canvas");
+const _tmpCellCtx = _tmpCellC.getContext("2d");
+
+function renderHdFrame(entry, t, scale, forceMc = null) {
+  const W = 128, H = 128, cx = 64, cy = 104;
+  const aw = entry.atlas_w, ah = entry.atlas_h;
+  const mcIdx = (forceMc !== null) ? Math.min(forceMc, entry.nmcr.length - 1) : activeMcIndex(entry, t);
+  const nodes = entry.nmcr[mcIdx] || [];
+  const blink = isBlinking(t);
+
+  vC.width = W * scale; vC.height = H * scale;
+  vC.style.width = `${W * scale}px`; vC.style.height = `${H * scale}px`;
+  lC.width = W * scale; lC.height = H * scale;
+  lC.style.width = `${W * scale}px`; lC.style.height = `${H * scale}px`;
+  const vCtx = vC.getContext("2d"), lCtx = lC.getContext("2d");
+  vCtx.imageSmoothingEnabled = false; lCtx.imageSmoothingEnabled = false;
+  vCtx.clearRect(0, 0, W * scale, H * scale);
+  lCtx.clearRect(0, 0, W * scale, H * scale);
+
+  const lDyn = azElToVec(state.az, state.el);
+  const _lc0 = entry.l_cal;
+  const _lci = 1 / (Math.hypot(_lc0[0], _lc0[1], _lc0[2]) || 1);
+  const wm = state.wMatch;
+  let ex = wm * (_lc0[0] * _lci) + (1 - wm) * lDyn[0];
+  let ey = wm * (_lc0[1] * _lci) + (1 - wm) * lDyn[1];
+  let ez = wm * (_lc0[2] * _lci) + (1 - wm) * lDyn[2];
+  const eInv = 1 / (Math.hypot(ex, ey, ez) || 1);
+  const lEff = [ex * eInv, ey * eInv, ez * eInv];
+
+  // Rasterize each rotated/scaled MCSS quad directly at HD `scale x` resolution ->
+  // ZERO disappearing 1px head/ear lines at fractional rotation angles (e.g. Liepard)!
+  const prevBloom = state.bloom;
+  state.bloom = false;
+  for (let ni = nodes.length - 1; ni >= 0; ni--) {
+    const nd = nodes[ni];
+    const anm = entry.nanr[nd.anm_idx];
+    if (!anm) continue;
+    const fr = sampleNanr(anm, t);
+    const rec = entry.ncec.cells[fr.cell];
+    if (!rec) continue;
+    const bx = cx + nd.x + fr.px, by = cy + nd.y + fr.py;
+    const rot = fr.rot || 0, sx = fr.sx || 1, sy = fr.sy || 1;
+    const cr = Math.cos(rot), sr = Math.sin(rot);
+
+    const quads = [rec.body];
+    if (rec.eye && rec.eye.w > 0 && rec.eye.h > 0) {
+      quads.push({ ...rec.eye, t: blink ? (rec.eye.t + rec.eye.h) : rec.eye.t });
+    }
+    for (const q of quads) {
+      const qw = q.w, qh = q.h, s0 = q.s, t0 = q.t;
+      if (qw <= 0 || qh <= 0) continue;
+      const nPx = qw * qh;
+      const van = new Uint8ClampedArray(nPx * 4);
+      const alb = new Uint8ClampedArray(nPx * 4);
+      const em  = new Uint8ClampedArray(nPx * 4);
+      const nrm = new Float32Array(nPx * 3);
+      const ao  = new Float32Array(nPx);
+      const mat = new Uint8Array(nPx);
+      ao.fill(1.0);
+      for (let py = 0; py < qh; py++) {
+        const ay = t0 + py;
+        if (ay < 0 || ay >= ah) continue;
+        for (let px = 0; px < qw; px++) {
+          const ax = s0 + px;
+          if (ax < 0 || ax >= aw) continue;
+          const si = ay * aw + ax;
+          if (entry.vanillaU8[si * 4 + 3] === 0) continue;
+          const di = py * qw + px;
+          van[di*4] = entry.vanillaU8[si*4]; van[di*4+1] = entry.vanillaU8[si*4+1]; van[di*4+2] = entry.vanillaU8[si*4+2]; van[di*4+3] = 255;
+          alb[di*4] = entry.albedoU8[si*4];  alb[di*4+1] = entry.albedoU8[si*4+1];  alb[di*4+2] = entry.albedoU8[si*4+2];  alb[di*4+3] = 255;
+          em[di*4]  = entry.emissiveU8[si*4]; em[di*4+1] = entry.emissiveU8[si*4+1]; em[di*4+2] = entry.emissiveU8[si*4+2]; em[di*4+3] = entry.emissiveU8[si*4+3];
+          const nx = entry.normal[si*3], ny = entry.normal[si*3+1];
+          nrm[di*3]   = nx * cr + ny * sr;
+          nrm[di*3+1] = -nx * sr + ny * cr;
+          nrm[di*3+2] = entry.normal[si*3+2];
+          ao[di] = entry.ao[si]; mat[di] = entry.mat[si];
+        }
+      }
+      const { out } = shadeBuffer({ w: qw, h: qh, alb, em, nrm, ao, mat }, entry);
+      _tmpCellC.width = qw; _tmpCellC.height = qh;
+      _tmpCellCtx.putImageData(new ImageData(van, qw, qh), 0, 0);
+      vCtx.save();
+      vCtx.translate(bx * scale, by * scale);
+      vCtx.rotate(rot);
+      vCtx.scale(sx * scale, sy * scale);
+      vCtx.drawImage(_tmpCellC, q.x, -q.y);
+      vCtx.restore();
+
+      _tmpCellCtx.putImageData(new ImageData(out, qw, qh), 0, 0);
+      lCtx.save();
+      lCtx.translate(bx * scale, by * scale);
+      lCtx.rotate(rot);
+      lCtx.scale(sx * scale, sy * scale);
+      lCtx.drawImage(_tmpCellC, q.x, -q.y);
+      lCtx.restore();
+    }
+  }
+  state.bloom = prevBloom;
+
+  let bloomImg = null, emColor = null;
+  if (state.bloom && state.bloomScale > 0.001 && entry.has_emissive && entry.bloom_radius > 0 && state.layer === "cel") {
+    const buf1x = assembleFrame(entry, t, forceMc);
+    const out1x = new Uint8ClampedArray(buf1x.alb);
+    bloomImg = new Uint8ClampedArray(buf1x.w * buf1x.h * 4);
+    emColor = applyColoredBloom(
+      out1x, bloomImg, buf1x.em, buf1x.nrm, buf1x.w, buf1x.h,
+      entry.bloom_radius, entry.bloom_strength * state.bloomScale,
+      PRESETS[state.preset].bloomMult || 0.50, buf1x.mat
+    );
+  }
+  return { w: W, h: H, mcIdx, blink, bloomImg, emColor, lEff };
+}
+
 function renderOnce() {
   const t0 = performance.now();
   const entry = currentEntry();
   const isStatic = state.mode === "static";
-  const buf = isStatic ? assembleFrame(entry, 0, 0) : assembleFrame(entry, state.frame);
-  const mcIdx = buf.mcIdx, blink = buf.blink;
-  const { out, bloomImg, emColor, lEff } = shadeBuffer(buf, entry);
   const scale = state.zoom;
-  vC.width = buf.w; vC.height = buf.h; vC.style.width = `${buf.w*scale}px`; vC.style.height = `${buf.h*scale}px`;
-  vC.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(buf.van), buf.w, buf.h), 0, 0);
-  lC.width = buf.w; lC.height = buf.h; lC.style.width = `${buf.w*scale}px`; lC.style.height = `${buf.h*scale}px`;
-  lC.getContext("2d").putImageData(new ImageData(out, buf.w, buf.h), 0, 0);
-  bC.width = buf.w; bC.height = buf.h; bC.style.width = `${buf.w*scale}px`; bC.style.height = `${buf.h*scale}px`;
+  const hd = renderHdFrame(entry, isStatic ? 0 : state.frame, scale, isStatic ? 0 : null);
+  const { w, h, mcIdx, blink, bloomImg, emColor, lEff } = hd;
+
+  bC.width = w; bC.height = h; bC.style.width = `${w * scale}px`; bC.style.height = `${h * scale}px`;
   const bCtx = bC.getContext("2d");
-  bCtx.clearRect(0, 0, buf.w, buf.h);
+  bCtx.clearRect(0, 0, w, h);
   if (bloomImg && state.layer === "cel") {
     bC.style.filter = `blur(${Math.max(4, Math.round(scale * 1.4))}px)`;
-    bCtx.putImageData(new ImageData(bloomImg, buf.w, buf.h), 0, 0);
+    bCtx.putImageData(new ImageData(bloomImg, w, h), 0, 0);
   } else {
     bC.style.filter = "none";
   }
@@ -964,7 +1164,28 @@ function bindGroup(sel, attr, onPick) {
   });
 }
 
-bindGroup("#speciesBtns", "data-sp", (v) => { state.species = v; state.mcOverride = -1; state.frame = 0; rebuildMcButtons(currentEntry()); });
+function buildSpeciesButtons() {
+  const wrap = document.getElementById("speciesBtns");
+  wrap.innerHTML = "";
+  const seen = new Set();
+  for (const item of window.PILOT_DATA) {
+    if (seen.has(item.species)) continue;
+    seen.add(item.species);
+    const b = document.createElement("button");
+    b.dataset.sp = item.species;
+    b.textContent = `#${item.monsno} ${item.display_name}`;
+    b.classList.toggle("active", state.species === item.species);
+    b.onclick = () => {
+      document.querySelectorAll("#speciesBtns button").forEach((el) => el.classList.remove("active"));
+      b.classList.add("active");
+      state.species = item.species; state.mcOverride = -1; state.frame = 0;
+      rebuildMcButtons(currentEntry()); renderOnce();
+    };
+    wrap.appendChild(b);
+  }
+}
+
+buildSpeciesButtons();
 bindGroup("#viewBtns", "data-view", (v) => { state.view = v; state.mcOverride = -1; state.frame = 0; rebuildMcButtons(currentEntry()); });
 bindGroup("#modeBtns", "data-mode", (v) => { state.mode = v; });
 bindGroup("#layerBtns", "data-layer", (v) => { state.layer = v; });
@@ -1061,7 +1282,12 @@ function tick(ts) {
 }
 
 window.PILOT_APP = {
-  select: (sp, view = "front") => { state.species = sp; state.view = view; state.mcOverride = -1; state.frame = 0; rebuildMcButtons(currentEntry()); renderOnce(); },
+  select: (sp, view = "front") => {
+    state.species = sp; state.view = view; state.mcOverride = -1; state.frame = 0;
+    document.querySelectorAll("#speciesBtns button").forEach((el) => el.classList.toggle("active", el.dataset.sp === sp));
+    document.querySelectorAll("#viewBtns button").forEach((el) => el.classList.toggle("active", el.dataset.view === view));
+    rebuildMcButtons(currentEntry()); renderOnce();
+  },
   setAnim: (playing, frame = null) => { state.playing = !!playing; if (frame !== null) state.frame = frame; renderOnce(); },
   setBlink: (mode) => { state.blink = mode; renderOnce(); },
   setBloom: (on, scale = null) => {
@@ -1105,8 +1331,11 @@ requestAnimationFrame(tick);
 
 def main() -> int:
     DEMO_DIR.mkdir(parents=True, exist_ok=True)
+    species_list = discover_v5_species()
+    if not species_list:
+        raise RuntimeError("No complete v5_atlas species found under out/lighting/")
     data = []
-    for sp, dname, monsno in PILOT_SPECIES:
+    for sp, dname, monsno in species_list:
         for view in ("front", "back"):
             data.append(pack_entry(sp, dname, monsno, view))
     OUT_DATA_JS.write_text(
@@ -1115,7 +1344,7 @@ def main() -> int:
     )
     OUT_HTML.write_text(HTML_SOURCE, encoding="utf-8")
     print(f"Wrote {OUT_HTML} ({OUT_HTML.stat().st_size} bytes)")
-    print(f"Wrote {OUT_DATA_JS} ({OUT_DATA_JS.stat().st_size} bytes, {len(data)} entries)")
+    print(f"Wrote {OUT_DATA_JS} ({OUT_DATA_JS.stat().st_size} bytes, {len(species_list)} species / {len(data)} entries)")
     return 0
 
 

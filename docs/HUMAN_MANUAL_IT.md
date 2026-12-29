@@ -50,7 +50,7 @@ Una **mappa materiali** (`mat 1..6`) completa il quadro distinguendo pelle morbi
 MasterUnima usa il modello 3D come guida anatomica, lasciando ai pixel 2D originali l'ultima parola attraverso guardie matematiche automatiche.
 
 ![Galleria MasterUnima V5 con i preset consigliati aggiornati](images/12_gen5_showcase_gallery.png)
-*Galleria V5 rigenerata su **12 specie Gen 5** (le 8 iconiche `Victini`, `Zoroark`, `Chandelure`, `Haxorus`, `Hydreigon`, `Volcarona`, `Reshiram`, `Genesect` + i 4 piloti `Emboar`, `Liepard`, `Golurk`, `Zekrom`), con riempimento uniforme `86%`, sfondo tinta unita scura + pavimento prospettico (senza gradienti su `Day`/`Sunset`/`Night`), **`w_match = 0.25`**, **`Dir Light = 0.10`** e **`Bloom = 0.40×`**.*
+*Galleria storica V5 su **12 specie Gen 5** (le 8 iconiche `Victini`, `Zoroark`, `Chandelure`, `Haxorus`, `Hydreigon`, `Volcarona`, `Reshiram`, `Genesect` + i 4 piloti `Emboar`, `Liepard`, `Golurk`, `Zekrom`), con riempimento uniforme `86%`, sfondo tinta unita scura + pavimento prospettico, `w_match = 0.25`, `Bloom = 0.40×` e `Dir Light = 0.10` (baseline pre-unificazione; il default attuale dello shader unificato [`cel_shader_v5.py`](../src/render/cel_shader_v5.py) è **`Dir Light = 0.14`**).*
 
 ---
 
@@ -82,7 +82,13 @@ MasterUnima usa il modello 3D come guida anatomica, lasciando ai pixel 2D origin
 - **`Internal-Crease Cavity AO`**: occlusione nelle fessure interne tra pezzi vicini, esclusa dal contorno esterno.
 - **`Multi-MC Contact AO`**: ombra di contatto `z_order` applicata anche alle celle non presenti in Frame 0 usando tutti i gruppi `NMCR`.
 - **`Facing-Weighted Emissive Bounce`**: rimbalzo di luce emissiva sui pixel vicini pesato da `dot(N, dir_to_emissive)`.
-- **`Grazing Rim` (`Dir Light`)**: sottile luce radente sul bordo interno (2 px) e sulle creste inclinate, differenziata per materiale.
+- **`Grazing Rim` (`Dir Light`)**: sottile luce radente sul bordo interno (2 px) e sulle creste inclinate, differenziata per materiale (`mat 2/3`: `1.25 + 0.35·dark_t`, `mat 1`: `0.55`), default **`0.14`**.
+- **`Paletti Percettivi` (*Luminance Guardrails*)**: limiti proporzionali di scurimento e schiarimento calibrati sulla luminanza del pixel (`deep_min`, `shad_min`, `l_min`, clamp finale `[y_min, y_max]`) per mantenere definizione su armature scure in `Night` senza schiarire la pelliccia nera opaca in `Day`.
+- **`Ombre Hue-Safe` (*Hue-Safe Shadow Tinting*)**: miscela verso un'ombra neutro-ambrata sui toni gialli/oro caldi (`warm_y`) così da impedire viraggi verde-oliva sotto ombre fredde `Sunset`/`Night`.
+- **`Coerenza Normale Bilaterale` (`smooth_normals_coherence`)**: smoothing 3×3 edge-preserving (`dot >= 0.90`) eseguito strettamente dentro la stessa coppia `(subpart_id, mat_id)`.
+- **`inlaid_eye` Crater Fill**: riempimento degli occhi incassati nelle maschere EDT (`pmask_edt`, `organic_volume`, `armor_volume`, e dome delle celle) per evitare crateri/ombre anomale attorno alle orbite.
+- **`HD zoom× Quad Rasterization` (`renderHdFrame`)**: rasterizzazione diretta dei quad ruotati MCSS alla risoluzione HD nativa (`W*zoom × H*zoom`, `imageSmoothingEnabled = false`), eliminando i pixel da 1 px che scompaiono in rotazione a `1×`.
+- **`ESR2`**: formato binario aggiornato per `eidos` (header da **64 byte** con `flags` bitmask + payload opzionali `atlas_emissive` / `asm_emissive` RGBA8 e verifica `--verify`).
 
 ---
 
@@ -123,7 +129,10 @@ La pipeline mantiene la stessa struttura a stadi della V4; la V5 **sostituisce**
 | **Atlas `256×128`** | Solo scatter F0 (`normal_atlas_v4.png`) | Stage 4b (`v5_atlas/`): celle `NCEC` + copia 1:1 occhi `mepachi` | Sostituzione |
 | **Emissivi & Bloom** | Rimbalzo uniforme su `mat=5` | Stage 4c (`emissive_zones.py`) + bloom a doppio lobo orientato alle normali (`0.40×`) | Sostituzione + aggiunta |
 | **Preset `Day/Sunset/Night`** | `w_match = 0.45` | **`w_match = 0.25`** (`fixed = 0.35`, `matched = 1.00`) | Aggiornamento |
-| **Rim radente (`Dir Light`)** | Non presente | Rim 2 px differenziato per materiale (`mat 2/3`: `1.12×`, `mat 1`: `0.72×`), default **`0.10`** | Aggiunta |
+| **Rim radente (`Dir Light`)** | Non presente | Rim 2 px differenziato per materiale (`mat 2/3`: `1.25 + 0.35·dark_t`, `mat 1`: `0.55`), default **`0.14`** | Aggiunta |
+| **Shader V5 unificato** | Formule separate Python vs JS | Unico riferimento **`src/render/cel_shader_v5.py`** (`0/255` parità Python↔JS, `smoothstep(soft=0.022)`, ombre *hue-safe*, paletti percettivi, bloom protetto, zero loop CPU-only) | Sostituzione |
+| **Rotazione quad (viewer)** | Campionamento `1×` (flicker su 1 px) | **`renderHdFrame()`** alla risoluzione nativa HD `zoom×` (zero pixel persi) | Sostituzione |
+| **Export binario `.esr`** | `ESR1` (52 B, 4 payload) | **`ESR2`** (64 B + `flags` + payload emissivi RGBA8 opzionali + `--verify`) | Aggiornamento |
 | **Output audit & legacy** | Strip 2×4, `cel_render_v2.py` | Strip **2×6**, telemetria 1-blocco, `--with-demo` opzionale, rimosso `cel_render_v2.py` | Semplificazione |
 
 ### Comandi essenziali
@@ -141,8 +150,8 @@ python3 run_pipeline.py --species <nome>
 # 3. Ricostruisci la simulazione leggera animata (60 FPS)
 python3 src/render/build_pilot_animated_demo.py
 
-# 4. Esporta pacchetti .esr per eidos
-python3 export_eidos_assets.py --out ../eidos_data/remaster
+# 4. Esporta pacchetti .esr (ESR2) per eidos e verifica round-trip
+python3 export_eidos_assets.py --out ../eidos_data/remaster --verify
 ```
 
 *(Variabili d'ambiente supportate da `src/paths.py`: `EIDOS_NARC`, `JOLTEON_BIN`, `HULLYEAH_BIN`.)*
@@ -162,7 +171,7 @@ python3 export_eidos_assets.py --out ../eidos_data/remaster
 *Atlas NCGR `256×128` grezzo → layer `part_id` → sprite montato al Frame 0.*
 
 ![Confronto varianti di genere: Unfezant e Jellicent (M/F)](images/11_gender_variants_comparison.png)
-*Varianti femminili rigenerate in V5 (`--female`, slot NARC `+1/+3`, `+10/+12`, modelli `-M.glb` / `-F.glb`) su `Unfezant #521` e `Jellicent #593`: **`w_match = 0.25`**, **`Dir Light = 0.10`**, **`eye_d = 0.0`**, **`atlas = 100%`**, riempimento uniforme `86%` su sfondo tinta unita scura + pavimento prospettico.*
+*Snapshot storico delle varianti femminili (`--female`, slot NARC `+1/+3`, `+10/+12`, modelli `-M.glb` / `-F.glb`) su `Unfezant #521` e `Jellicent #593`: `w_match = 0.25`, `eye_d = 0.0`, `atlas = 100%`, baseline `Dir Light = 0.10` (default attuale: **`0.14`**).*
 
 ---
 
@@ -227,11 +236,15 @@ In mancanza dei requisiti, la funzione ritorna `is_override = False` ed esegue i
 
 - **Ponte 3A → 3B (`_build_multiview_bank_3d`)**: riceve la mesh 3D posata dallo Stage 2 e `shadow_map.npy` dallo Stage 3A, renderizza `sh3d` con Jolteon sulle 3 camere (`main`, `±12°`), applica `align_3d_to_2d` / `align_3d_shadow_to_2d` con la **doppia guardia (`+0.025 IoU` e `Δr_shadow >= -0.02`)** e fallback esatto `zoom()`, e conclude con **`Step A+` Multi-View (`±12°`, margine `+0.06`, oppure `+0.04` se `cov < 0.60`)**: risolve la "prospettiva truccata" della pixel art scegliendo per sub-parte tra camera centrale e due cugine (`0.65·cov + 0.35·max(0, corr)`).
 - **`unify_same_color_materials`** (`same_color_diff_material_seams == 0`) e **`segment_seamless_subparts_v3`** con chiusura a punto fisso (`seamless_false_splits == 0`) *(eseguiti sia nel ponte per lo scoring `Step A+`, sia in `sculpt_v3.py`)*.
+- **Macro EDT senza tappo artificiale sui grandi volumi**: raggi estesi (`rad_macro` fino a **`28.0` px**, `irad_macro` / `irad_m` fino a **`28.0` px**, `OVOID_VOLUME` macro più profondo) e blend 3D macro portato a **`0.22`** per dare rotondità continua a torsi/arti larghi.
+- **`inlaid_eye` Crater Fill**: gli occhi incassati (`MAT_EYE & ~bg_near`) vengono colmati in `pmask_edt`, `organic_volume` e `armor_volume` così la trasformata EDT non scava crateri attorno alle orbite oculari (risolvendo le ombre anomale accanto agli occhi, es. Victini).
 - **`HARD_ARMOR` 3D fusion**: unisce gli outline interni 1 px (`armor_volume`, $\vec{N}_{\text{vol}}$) e quando `ov_frac >= 0.35` fonde le tre componenti:
 
 $$
 \vec{N}_{\text{armor}} = \text{normalize}\left(0.42 \vec{N}_{3D} + 0.33 \vec{N}_{\text{vol}} + 0.25 \vec{N}_{\text{bevel}}\right)
 $$
+
+- **Coerenza normale bilaterale (`smooth_normals_coherence`)**: 1 passaggio 3×3 edge-preserving (`dot_thresh = 0.90`, ~25.8°) strettamente confinato dentro ogni `(subpart_id, mat_id)` per eliminare scalinature senza smussare gli spigoli vivi.
 
 - **AO inter-parte e cavità interne**:
   - `occ_z` (contatto `z_order` tra sub-parti distinte, escludendo `MAT_EYE` e `MAT_EMISSIVE`): `0.38·d1 + 0.20·d2 + 0.32·sh1 + 0.22·sh2 + 0.12·sh3 + 0.24·d1_direct` (clip `0.92`).
@@ -258,9 +271,10 @@ Opera esclusivamente sullo **sprite Frame 0 assemblato** (`v4_detail/`): contras
 ### Stage 4b — Atlante completo `NCEC` V5 (`src/lighting/atlas_cells.py`)
 Scrive `out/lighting/<specie>/v5_atlas/`:
 1. **Scatter 1:1 di F0**: copia fedelmente nell'Atlas `256×128` i pixel già rifiniti in `v4_detail/` senza ricalcolarli.
-2. **Pass 1 (`mepachi` occhi)**: isola `eye_delta`, promuove sclera/iride a `MAT_EYE` e **copia 1:1 identicamente** normali e AO sui pixel invariati tra aperto e chiuso (`max_eye_identical_nrm_diff == 0.0`, `max_eye_identical_ao_diff == 0.0`).
-3. **Pass 2–3 (celle body non-F0 e isole)**: elabora solo le celle non presenti in Frame 0 con de-shading `Case A/B` sulla silhouette della singola cella, cupola EDT calibrata su F0 (`nz = 0.76 + 0.20·u`, `gx/gy · 1.25`, `delta_s · 0.52`), `occ_bw` + `occ_crease` e micro-dettagli Stage 4.
-4. **Pass 4 (`_apply_multi_mc_contact_ao`)**: assembla ogni gruppo `NMCR` (più celle alternate in `NANR`) e calcola la stessa AO di contatto `z_order` applicandola **solo** alle celle non-F0 (senza toccare F0, occhi chiusi, `MAT_EYE` o `MAT_EMISSIVE`). Questo uniforma il passaggio tra diversi keyframe di animazione (es. `MC 2 → MC 0 → MC 1`).
+2. **`unify_same_color_materials` su tutti i passaggi (Pass 1, 2 e 3)**: azzera le cuciture di materiale sull'intero Atlas `256×128` (`atlas_seams = 0`).
+3. **Pass 1 (`mepachi` occhi)**: isola `eye_delta`, promuove sclera/iride a `MAT_EYE` e **copia 1:1 identicamente** normali e AO sui pixel invariati tra aperto e chiuso (`max_eye_identical_nrm_diff == 0.0`, `max_eye_identical_ao_diff == 0.0`).
+4. **Pass 2–3 (celle body non-F0 e isole)**: in Pass 2a l'estrapolazione da F0 (`src_f0`) usa **solo** pixel strutturali interni (escludendo `MAT_OUTLINE`, `MAT_EYE`, `MAT_EMISSIVE`). `_compute_cell_dome_and_ao` fa bridging sia degli outline interni 1 px sia degli **`inlaid_eye`**, applica curvatura distinta per materiale (`MAT_HARD_ARMOR`: `grad=1.65`, `nz = 0.56 + 0.24·u`; `MAT_ORGANIC`: `grad=1.45`, `nz = 0.64 + 0.24·u`), applica `occ_bw` + `occ_crease`, esegue **`smooth_normals_coherence(dot_thresh=0.90)`** e i micro-dettagli Stage 4.
+5. **Pass 4 (`_apply_multi_mc_contact_ao`)**: assembla ogni gruppo `NMCR` (più celle alternate in `NANR`) e calcola la AO di contatto `z_order` applicandola **solo** alle celle non-F0 (senza toccare F0, occhi chiusi, `MAT_EYE` o `MAT_EMISSIVE`), escludendo da `d1_direct` i giunti continui con stesso materiale e albedo piatto quasi identico (`max|ΔRGB| <= 2`).
 
 ### Stage 4c — Zone Emissive (`src/lighting/emissive_zones.py`)
 Lavora **sopra** `v5_atlas/` tramite `emissive_zones` in `configs/<specie>.json`:
@@ -270,44 +284,55 @@ Lavora **sopra** `v5_atlas/` tramite `emissive_zones` in `configs/<specie>.json`
 - Ripristina i colori originali e `AO = 1.0`, imponendo `emissive_normal_diff == 0.0`.
 
 ![Confronto animazione full-atlas V5: occhi mepachi 1:1 e continuità AO multi-MC su Liepard #510](images/15_v5_animation_eyes_multimc.png)
-*Stage 4b su `Liepard #510 Front` (`Day w_match = 0.25`, `Dir Light = 0.10`, riempimento `86%`): copia 1:1 tra occhio aperto e chiuso **`mepachi`** (**`eye_d = 0.0`**) e continuità tra i gruppi `MC 2 (t=41)`, `MC 0 (t=42)` e `MC 1 (t=162)` con **Multi-MC Contact AO** (`LEGS Nz_p10: 0.879 → 0.867`, `LEGS luma: 108.0 → 108.0`).*
+*Stage 4b su `Liepard #510 Front` (`Day w_match = 0.25`, riempimento `86%`, snapshot baseline `Dir Light = 0.10`): copia 1:1 tra occhio aperto e chiuso **`mepachi`** (**`eye_d = 0.0`**) e continuità tra i gruppi `MC 2 (t=41)`, `MC 0 (t=42)` e `MC 1 (t=162)` con **Multi-MC Contact AO** (`LEGS Nz_p10: 0.879 → 0.867`, `LEGS luma: 108.0 → 108.0`).*
 
 ![Confronto A/B Emissivi e Bloom orientato alle normali (OFF vs ON 0.40×)](images/13_v5_emissive_bloom_ab.png)
-*Stage 4c + bloom su `Night` (**`w_match = 0.25`**, **`Dir Light = 0.10`**, sfondo scuro uniforme): confronto tra `Vanilla BW`, `Emissive Mask`, **`V5 Bloom OFF`** e **`V5 Bloom ON (0.40×)`**. Selettività direzionale `toward / away`: `Emboar 5.72×` (`mode: "cells"`, `1932b/758s`), `Golurk 5.43×` (`mode: "palette"`, `239b/0s`), `Zekrom 2.53×` (`palette+soft`, `388b/411s`). Normal map invariata (`emissive_normal_diff = 0.0`).*
+*Stage 4c + bloom su `Night` (`w_match = 0.25`, sfondo scuro uniforme, snapshot baseline `Dir Light = 0.10`): confronto tra `Vanilla BW`, `Emissive Mask`, **`V5 Bloom OFF`** e **`V5 Bloom ON (0.40×)`**. Selettività direzionale `toward / away`: `Emboar 5.72×` (`mode: "cells"`, `1932b/758s`), `Golurk 5.43×` (`mode: "palette"`, `239b/0s`), `Zekrom 2.53×` (`palette+soft`, `388b/411s`). Normal map invariata (`emissive_normal_diff = 0.0`).*
 
 ---
 
 ## 9. Stage 5 — Shading Ibrido, Preset Consigliati, Rim Materico e Bloom
 
-**Codice**: [src/render/cel_render_v4_hybrid.py](../src/render/cel_render_v4_hybrid.py), [src/render/build_pilot_animated_demo.py](../src/render/build_pilot_animated_demo.py), [src/render/build_interactive_demo.py](../src/render/build_interactive_demo.py)
+**Codice**: [src/render/cel_shader_v5.py](../src/render/cel_shader_v5.py) *(riferimento unico Python↔JS)*, [src/render/cel_render_v4_hybrid.py](../src/render/cel_render_v4_hybrid.py), [src/render/build_pilot_animated_demo.py](../src/render/build_pilot_animated_demo.py), [src/render/build_interactive_demo.py](../src/render/build_interactive_demo.py)
 
-### Equazione ibrida e preset aggiornati
-$$s_{\text{hybrid}} = w_{\text{match}} (\vec{N}\cdot\vec{L}_{\text{cal}}) + (1 - w_{\text{match}}) (\vec{N}\cdot\vec{L}_{\text{dyn}}), \qquad \text{shade} = s_{\text{hybrid}} \cdot (0.48 + 0.52 \cdot \text{AO})$$
+### Equazione ibrida, bande `smoothstep` e preset unificati (`PRESETS_V5`)
+$$s_{\text{hybrid}} = w_{\text{match}} (\vec{N}\cdot\vec{L}_{\text{cal}}) + (1 - w_{\text{match}}) (\vec{N}\cdot\vec{L}_{\text{dyn}}), \qquad \text{shade} = s_{\text{hybrid}} \cdot ((1 - w_{\text{ao}}) + w_{\text{ao}} \cdot \text{AO})$$
 
-| Preset | `Azimuth` / `Elevation` | `w_match` | Note |
-| :--- | :---: | :---: | :--- |
-| **`Fixed`** | `0°` / `+55°` | `0.35` | Luce quasi zenitale fissa (`bright=1.10`, `aoWeight=0.56`). |
-| **`Day`** | `+48°` / `+35°` | **`0.25`** | Luce diurna più reattiva e tridimensionale. |
-| **`Sunset`** | `+50°` / `+14°` | **`0.25`** | Ombre fredde violacee + rim caldo (`0.22`). |
-| **`Night`** | `-38°` / `+44°` | **`0.25`** | Toni lunari freddi + rim azzurro (`0.20`). |
-| **`Matched`** | `0°` / `+30°` | `1.00` | Riferimento fedele alla luce calibrata `L_cal`. |
+Con `ez_pos = clamp(e.z, 0.15, 0.98)`: `t_mid = 0.20 + 0.56·ez_pos`, `t_deep = max(0.04, t_mid - 0.26)`, `t_catch = min(0.93, t_mid + 0.20)` e transizioni nitide `smoothstep(soft = 0.022)`. Lo shader è **rigorosamente per-pixel** (più maschera alfa `near_sil` da 2 px), senza loop CPU-only sui vicini: questo garantisce parità **0/255** tra Python e JS e porting diretto 1:1 a GLSL/HLSL in `eidos`.
+
+| Preset | `Azimuth` / `Elevation` | `w_match` | `bloom_mult` | `light` / `shadow` / `deep` | Note |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **`Fixed`** | `0°` / `+55°` | `0.35` | `0.35` | `(1.02,1.02,1.00)` / `(0.74,0.72,0.80)` / `(0.56,0.54,0.66)` | Luce quasi zenitale fissa (`bright=1.10`, `aoWeight=0.56`). |
+| **`Day`** | `+48°` / `+35°` | **`0.25`** | `0.25` | `(1.00,0.99,0.96)` / `(0.72,0.70,0.78)` / `(0.54,0.52,0.64)` | Luce diurna reattiva e pulita. |
+| **`Sunset`** | `+50°` / `+14°` | **`0.25`** | `0.70` | `(0.98,0.82,0.66)` / `(0.48,0.42,0.64)` / `(0.34,0.29,0.50)` | Ombre fredde violacee + rim caldo (`0.22`). |
+| **`Night`** | `-38°` / `+44°` | **`0.25`** | `1.00` | `(0.76,0.82,0.94)` / `(0.40,0.44,0.64)` / `(0.28,0.31,0.48)` | Toni lunari freddi + rim azzurro (`0.20`). |
+| **`Matched`** | `0°` / `+30°` | `1.00` | `0.25` | `(1.00,1.00,0.99)` / `(0.72,0.70,0.78)` / `(0.54,0.52,0.64)` | Riferimento fedele alla luce calibrata `L_cal`. |
+
+### Garanzie percettive dello shader unificato (`cel_shader_v5.py`)
+- **Ombre Hue-Safe (`warm_y`)**: `warm_y = smoothstep(0.08, 0.35, R-B) · smoothstep(0.28, 0.65, G)` miscela al `60%` le ombre fredde verso una tinta neutro-ambrata, impedendo ai gialli/oro caldi (Emboar, Liepard, Samurott, Victini) di virare al verde-oliva in `Sunset`/`Night`.
+- **Paletti percettivi proporzionali (zero patina grigia)**:
+  - Pavimenti proporzionali d'ombra: `deep_min = 0.36 + 0.30·dark_t`, `shad_min = 0.50 + 0.28·dark_t`.
+  - Sollevamento proporzionale della banda luce su superfici scure (`l_min = 0.80 + 0.16·dark_t`) e *headroom* sulle alte luci (`1 - 0.06·hi_w`).
+  - **Catchlight selettivo per materiale**: i riflessi luminosi accentuati si applicano a `MAT_HARD_ARMOR` / `MAT_CLAW`, lasciando ricca e profonda la pelliccia nera opaca (Emboar).
+  - **Guardrail finale di luminanza**: clamp preservando la tinta in `[y_min, y_max]` con `y_min = luma·(0.32 + 0.30·dark_t)` e `y_max = min(1.0, luma·(1.36 - 0.18·hi_w) + (0.14 se hard else 0.05))`.
+  - **Contorni `mat = 6`**: completamente esclusi da paletti, rim e bloom.
 
 ### Due output distinti nello Stage 5
-- **Stage 5a — Fogli studio statici 2×4 (`cel_render_v4_hybrid.py`, `--sheets` / `--stage render`)**: renderizza il Frame 0 statico (`v4_detail/`) nei preset `Matched` (`w_match = 1.00`) e `Day / Sunset / Night` (`w_match = 0.25`) per revisione rapida e comparazioni A/B. *(L'opzione `--with-demo` usa invece `build_interactive_demo.py` per rigenerare il monolite statico opzionale da 41 MB con lo stesso `w_match = 0.25`.)*
-- **Stage 5b — Simulatore animato V5 (`build_pilot_animated_demo.py` → `demo/pilot_animated.html` + `demo/pilot_data.js`)**: carica l'intero Atlas animato `v5_atlas/` con riproduzione MCSS reale a **60 FPS** (rotazione `(Nx, Ny)` sui quad ruotati), toggle `Animated / Static F0`, `Auto-Blink / Open / Closed` (`mepachi`), 4 sfondi 3D simulati e zero base64 nell'HTML.
+- **Stage 5a — Fogli studio statici 2×4 (`cel_render_v4_hybrid.py`, `--sheets` / `--stage render`)**: assembla il Frame 0 direttamente da **`v5_atlas/`** (inclusi `emissive_rgba`, `bloom_radius`, `bloom_strength`) e lo renderizza attraverso **`cel_shader_v5.py`** nei preset `Matched` (`w_match = 1.00`) e `Day / Sunset / Night` (`w_match = 0.25`) con bloom a doppio lobo protetto. *(L'opzione `--with-demo` usa invece `build_interactive_demo.py` per rigenerare il monolite statico opzionale da 41 MB.)*
+- **Stage 5b — Simulatore animato V5 (`build_pilot_animated_demo.py` → `demo/pilot_animated.html` + `demo/pilot_data.js`)**: **scopre automaticamente** tutte le specie con `v5_atlas/` complete ordinate per `monsno`, usa lo specchio ES/JS 1:1 di `cel_shader_v5.py` (**`0/255` parity**), **renderizza i quad ruotati in HD nativo (`renderHdFrame()`, `W*zoom × H*zoom`, `imageSmoothingEnabled = false`)** eliminando il flicker dei pixel da 1 px in rotazione, e aggiunge un *floor glow* sfumato sotto il Pokémon.
 
-### Effetti consigliati in `pilot_animated.html`
-- **`Dir Light Intensity`: `0.10`** *(range `0.00..1.50`)* — tocco molto discreto sul bordo interno di 2 px e sulle creste inclinate, differenziato tra materiali duri (`mat 2/3`: `1.12×`) e organici (`mat 1`: `0.72×`).
-- **`Bloom Intensity`: `0.40×`** *(range `0.00×..2.00×`)* — doppio lobo in `mix-blend-mode: screen` + rimbalzo sui pixel vicini pesato da `max(0.25, dot(N, dir_to_emissive))`.
+### Effetti consigliati in `pilot_animated.html` e `cel_shader_v5.py`
+- **`Dir Light Intensity`: `0.14`** *(range `0.00..1.50`)* — rim sul bordo interno di 2 px e sulle creste inclinate, differenziato tra materiali duri (`mat 2/3`: **`1.25 + 0.35·dark_t`**) e organici (`mat 1`: **`0.55`**).
+- **`Bloom Intensity`: `0.40×`** *(range `0.00×..2.00×`)* — doppio lobo separabile protetto: **zero spill** su `MAT_OUTLINE (6)` e `MAT_EYE (4)`, spill sul corpo `0.65·facing`, core `0.20`, alone `max_b^0.85 · gain · 0.85` e attenuazione dello screen-halo a `0.35×` sui pixel corpo opachi non emissivi (`0.0` su outline/occhi).
 
 ![Foglio studio 2×4 aggiornato: Samurott Front](images/07_stage5_studio_sheet_samurott_front.png)
 ![Foglio studio 2×4 aggiornato: Samurott Back](images/08_stage5_studio_sheet_samurott_back.png)
 ![Foglio studio 2×4 aggiornato: Emboar Front](images/09_stage5_studio_sheet_emboar_front.png)
 ![Foglio studio 2×4 aggiornato: Serperior Front](images/10_stage5_studio_sheet_serperior_front.png)
-*Fogli studio 2×4 rigenerati con riempimento uniforme `86%`, sfondo tinta unita scura + pavimento prospettico (zero gradienti), **`Matched (w_match = 1.00)`**, **`Day / Sunset / Night (w_match = 0.25)`** (con `Fixed = 0.35` nel simulatore HTML5).*
+*Fogli studio 2×4: `Samurott Front/Back` e `Emboar Front` sono rigenerati con il nuovo shader unificato **`cel_shader_v5.py`** direttamente da `v5_atlas/` (`w_match = 0.25`, `Dir Light = 0.14`, paletti percettivi, ombre hue-safe e bloom protetto `0.40×`). `Serperior Front` mostra la baseline V5 precedente.*
 
 ![Confronto A/B luce radente Dir Light differenziata per materiale (OFF vs ON 0.10)](images/14_v5_dirlight_rim_ab.png)
-*Stage 5 su `Day` (**`w_match = 0.25`**, **`Bloom = 0.00×`** per isolare l'effetto): confronto tra `Vanilla BW`, **`Dir Light OFF`**, **`Dir Light ON (0.10)`**, `Normal V5` e `AO V5` su `Zekrom` (`IoU_3d = 0.533`, `AO std = 0.154`), `Golurk` (`mat 2: 1.12×`, `AO mean = 0.783`), `Liepard` (`mat 1: 0.72×`) e `Samurott` (misto `mat 1/2`).*
+*Snapshot storico A/B su `Day` (`w_match = 0.25`, `Bloom = 0.00×`, baseline `Dir Light = 0.10` / `1.12×` vs `0.72×`): nello shader unificato attuale il default è **`Dir Light = 0.14`** con moltiplicatori `1.25 + 0.35·dark_t` (`mat 2/3`) e `0.55` (`mat 1`).*
 
 ---
 
@@ -315,9 +340,11 @@ $$s_{\text{hybrid}} = w_{\text{match}} (\vec{N}\cdot\vec{L}_{\text{cal}}) + (1 -
 
 **Codice**: [export_eidos_assets.py](../export_eidos_assets.py)
 
-`export_eidos_assets.py` preferisce automaticamente `v5_atlas/` quando disponibile e genera `<monsno>[_f]_<front|back>.esr`:
-- Header little-endian da 52 byte (`<4sIIHHHHQ3f2f`): `magic="ESR1"`, `monsno`, `is_back`, dimensioni atlas/assemblato, hash **FNV-1a 64-bit** sulla bitmask alfa `256×128`, `L_cal`, `flame_uv`.
-- 4 payload RGBA8 grezzi: `atlas_albedo`, `atlas_nrm_ao` (`R=Nx, G=Ny, B=AO, A=mat_code`), `asm_albedo`, `asm_nrm_ao`.
+`export_eidos_assets.py` preferisce automaticamente `v5_atlas/` quando disponibile e genera `<monsno>[_f]_<front|back>.esr` nel nuovo formato **`ESR2`**:
+- **Header little-endian da 64 byte (`<4sIIHHHHQ3f2fffII`)**: `magic="ESR2"`, `monsno`, `flags` (`bit 0 = is_back`, `bit 1 = is_female`, `bit 2 = has_emissive`), dimensioni atlas/assemblato, hash **FNV-1a 64-bit** sulla bitmask alfa `256×128`, `L_cal`, `flame_uv`, `bloom_radius`, `bloom_strength`, `emissive_bright_px`, `emissive_soft_px`.
+- **4 payload RGBA8 base**: `atlas_albedo`, `atlas_nrm_ao` (`R=Nx, G=Ny, B=AO, A=mat_id_code`), `asm_albedo`, `asm_nrm_ao`.
+- **2 payload RGBA8 emissivi condizionali** *(solo quando `flags & 4`)*: `atlas_emissive`, `asm_emissive`.
+- **Flag `--verify`**: verifica *round-trip* di header, dimensione esatta del file, hash FNV-1a, limiti normal/AO e conteggio pixel emissivi (`bright`/`soft`). *(Nota: il loader runtime di `eidos` dovrà essere aggiornato da `ESR1` a `ESR2` per leggere i payload emissivi.)*
 
 ---
 
@@ -330,7 +357,11 @@ $$s_{\text{hybrid}} = w_{\text{match}} (\vec{N}\cdot\vec{L}_{\text{cal}}) + (1 -
 | Cuciture sugli occhi durante il blink | Mancata coerenza tra frame aperto e chiuso | `atlas_cells.py` copia 1:1 sui pixel identici (`eye_d = 0.0`) |
 | Creste/code lunghe che sballano il bounding box 3D | Scaling sul tight-bbox esterno | *Core-mass* percentili + guardia `Δr_shadow >= -0.02` + fallback esatto `zoom()` |
 | Differenza di ombre/normali tra keyframe `MC 2 → MC 0` | Celle non-F0 elaborate isolate senza contesto `z_order` | Cupola calibrata su F0 + Pass 4 `_apply_multi_mc_contact_ao` |
-| **Pixel larghi 1 px che "compaiono/scompaiono" su teste ruotate (es. fronte di Liepard)** | Campionamento `GL_NEAREST` su griglia **`1×` (`256×192` DS o preview CPU `1×`)** durante la rotazione dei quad | Comportamento identico tra Vanilla e V5 (i pixel sono presenti al 100% nell'Atlas). In HD (`3×`/`4×` su GPU reale) ogni texel copre più pixel e ruota in modo nitido. |
+| **Ombra anomala accanto agli occhi (es. Victini)** | Occhi incassati (`MAT_EYE`) trattati come vuoti nella EDT, creando crateri sulle orbite | **`inlaid_eye` crater-fill** in `sculpt_v3.py` e `_compute_cell_dome_and_ao` (`atlas_cells.py`) |
+| **Gialli/oro che virano al verde-oliva in `Sunset`/`Night`** | Moltiplicazione diretta con ombre fredde blu/viola | **Ombre Hue-Safe (`warm_y`)** in `cel_shader_v5.py` (blend 60% verso neutro-ambrato sui toni caldi) |
+| **Armature scure schiacciate di notte / pelliccia nera sbiadita di giorno (Zekrom / Emboar)** | Lift additivo piatto o assenza di floor proporzionali per luminanza | **Paletti percettivi proporzionali** (`deep_min`, `shad_min`, `l_min`, clamp `[y_min, y_max]`) + catchlight selettivo per materiale |
+| **Alone bloom che appanna volti, sopracciglia o bordi fiamma** | Spill emissivo e screen-halo non mascherati per materiale | **Bloom protetto**: zero spill/halo su `MAT_OUTLINE (6)` e `MAT_EYE (4)`, `0.65×` spill corpo e `0.35×` halo su corpo opaco non emissivo |
+| **Pixel larghi 1 px che "compaiono/scompaiono" su teste ruotate (es. fronte di Liepard)** | Campionamento `GL_NEAREST` su griglia **`1×` (`256×192` DS)** durante la rotazione dei quad | A `1×` DS il flicker è identico tra Vanilla e V5 (tutti i pixel sono al 100% nell'Atlas). In **`pilot_animated.html`** il problema è ora **risolto** con **`renderHdFrame()`** alla risoluzione nativa HD `zoom×`, come in `eidos` a scala HD. |
 
 ---
 
@@ -352,10 +383,12 @@ $$s_{\text{hybrid}} = w_{\text{match}} (\vec{N}\cdot\vec{L}_{\text{cal}}) + (1 -
 | **`em b / s`** | `0 – N px` | `0` se non emissivo | **Informativo** | Pixel emissivi pieni (`b`) e morbidi (`s`) nell'Atlas |
 | **`eye_d`** | `>= 0.0` | **`0.0`** | **↓ Deve essere `0.0`** | Differenza normal/AO sui pixel occhio invariati tra aperto e chiuso |
 | **`emissive_nrm_diff`** | `>= 0.0` | **`0.0`** | **↓ Deve essere `0.0`** | Alterazione indesiderata della Normal Map sulle zone emissive |
-| **`splits / seams`** | `0 – N` | **`0`** | **↓ Deve essere `0`** | Cuciture MCSS o di materiale non permesse |
+| **`splits / seams`** | `0 – N` | **`0`** | **↓ Deve essere `0`** | Cuciture MCSS o di materiale (F0) non permesse |
+| **`atlas_seams`** | `0 – N` | **`0`** | **↓ Deve essere `0`** | Cuciture di materiale verificate sull'intero Atlas `256×128` |
+| **`Python↔JS parity`** | `0 – 255` | **`0/255`** (`<= 1/255`) | **↓ Deve essere `0`** | Scarto massimo per canale tra `cel_shader_v5.py` e JS `shadeBuffer` su tutti i 5 preset |
 | **`atlas cov`** | `0% – 100%` | **`100.0%`** | **↑ Deve essere `100%`** | Copertura di normali/AO su tutti i texel opachi dell'Atlas |
 | **`w_match`** (`Day/Sunset/Night`) | `0.00 – 1.00` | **`0.25`** (`0.35` Fixed, `1.00` Matched) | **↔ Equilibrio** | Bilanciamento tra luce originale `L_cal` e luce dinamica |
-| **`Dir Light Intensity`** | `0.00 – 1.50` | **`0.10`** | **↔ Equilibrio** | Luce radente sui bordi interni/creste (leggibile senza bruciare) |
+| **`Dir Light Intensity`** | `0.00 – 1.50` | **`0.14`** | **↔ Equilibrio** | Luce radente sui bordi interni/creste (leggibile senza bruciare) |
 | **`Bloom Intensity`** | `0.00× – 2.00×` | **`0.40×`** | **↔ Equilibrio** | Intensità bloom colorato e riflesso a pavimento |
 | **`toward/away bounce`** | `>= 1.00×` | `>= 2.5×` | **↑ Più alto** | Rapporto spill emissivo verso la sorgente vs lato opposto |
 
@@ -376,17 +409,18 @@ Esempio reale di output `verify_gates`:
 | [docs/HUMAN_MANUAL_IT.md](HUMAN_MANUAL_IT.md) | **Questo manuale completo per umani (IT)** |
 | [inspect_species.py](../inspect_species.py) | Ispezione specie, download `.glb`, `EYE?` NCEC, rampe HSV, `EMISSIVE?` e `--init-config` |
 | [run_pipeline.py](../run_pipeline.py) | Pipeline singola specie, guardia ombra, telemetria 1-blocco e strip `2×6` |
-| [export_eidos_assets.py](../export_eidos_assets.py) | Export binario `.esr` (`ESR1`), preferisce `v5_atlas/` |
+| [export_eidos_assets.py](../export_eidos_assets.py) | Export binario `.esr` (**`ESR2`**, 64 B + emissivi opzionali + `--verify`), preferisce `v5_atlas/` |
 | [src/extractor/extract_bw_sprites.py](../src/extractor/extract_bw_sprites.py) | Decoder NARC/MCSS + animazioni `NCEC/NANR/NMCR/NMAR` |
 | [src/model3d/load_glb.py](../src/model3d/load_glb.py) | Download `.glb` Draco e LBS rest-pose glTF 2.0 |
 | [src/model3d/analyze_3d_models.py](../src/model3d/analyze_3d_models.py) | Bridge Jolteon quasi-ortografico (`fov=4°`) |
 | [src/model3d/auto_pose.py](../src/model3d/auto_pose.py) | Step A, Step A0 e Step B Hybrid LBS 6 stadi |
 | [src/lighting/deshade_and_normal.py](../src/lighting/deshade_and_normal.py) | De-shading dichiarativo, `Case A/B` e `compute_3d_to_2d_transform` |
 | [src/lighting/sculpt_v2.py](../src/lighting/sculpt_v2.py) | Helper condivisi e `align_3d_shadow_to_2d` sincronizzato |
-| [src/lighting/sculpt_v3.py](../src/lighting/sculpt_v3.py) | Merge seamless, `HARD_ARMOR` 3D, AO contatto/cavità, Step C |
+| [src/lighting/sculpt_v3.py](../src/lighting/sculpt_v3.py) | Merge seamless, macro EDT `24–28 px`, `inlaid_eye` fill, `smooth_normals_coherence`, `HARD_ARMOR` 3D, AO contatto/cavità, Step C |
 | [src/lighting/preserve_micro_details.py](../src/lighting/preserve_micro_details.py) | Contrasto locale, lineart 1–2 px e `eye_rim` |
-| [src/lighting/atlas_cells.py](../src/lighting/atlas_cells.py) | Stage 4b: Atlante V5, copia 1:1 occhi `mepachi` e Multi-MC AO |
+| [src/lighting/atlas_cells.py](../src/lighting/atlas_cells.py) | Stage 4b: Atlante V5, `unify_same_color_materials`, occhi `mepachi` 1:1, dome per materiale + `coherence` e Multi-MC AO seamless |
 | [src/lighting/emissive_zones.py](../src/lighting/emissive_zones.py) | Stage 4c: isolamento dichiarativo `emissive_zones` |
-| [src/render/cel_render_v4_hybrid.py](../src/render/cel_render_v4_hybrid.py) | Cel-shading ibrido (`w_match=0.25` Day/Sunset/Night) e fogli studio 2×4 |
-| [src/render/build_pilot_animated_demo.py](../src/render/build_pilot_animated_demo.py) | Generatore viewer animato V5 (`Dir Light=0.10`, `Bloom=0.40×`, `w_match=0.25`) |
+| [src/render/cel_shader_v5.py](../src/render/cel_shader_v5.py) | **Shader V5 unificato** (`0/255` Python↔JS): paletti percettivi, ombre hue-safe, `Dir Light=0.14`, bloom protetto |
+| [src/render/cel_render_v4_hybrid.py](../src/render/cel_render_v4_hybrid.py) | Wrapper `cel_shader_v5.py` e fogli studio 2×4 da `v5_atlas/` |
+| [src/render/build_pilot_animated_demo.py](../src/render/build_pilot_animated_demo.py) | Viewer animato V5 (auto-discovery, `renderHdFrame()` HD `zoom×`, `Dir Light=0.14`, `Bloom=0.40×`, `0/255` parity) |
 | [src/render/build_interactive_demo.py](../src/render/build_interactive_demo.py) | Generatore viewer statico completo (`w_match=0.25`) |

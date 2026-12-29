@@ -71,6 +71,7 @@ from preserve_micro_details import (
     apply_micro_details,
     detect_structural_micro_details,
 )
+from sculpt_v3 import smooth_normals_coherence, unify_same_color_materials
 
 _CONN4 = np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]], dtype=bool)
 
@@ -112,16 +113,39 @@ def _compute_cell_dome_and_ao(
     struct = (cell_mat == MAT_ORGANIC) | (cell_mat == MAT_HARD_ARMOR) | (cell_mat == MAT_CLAW)
     sh_sm = masked_gaussian(cell_sh, struct, sigma=1.0) if np.any(struct) else cell_sh
 
+    # Bridge 1px strictly-internal decorative outlines AND inlaid MAT_EYE holes
+    # (excluding 1px outer cell silhouette) so non-F0 body/head cells form smooth crater-free domes.
+    bg_near = binary_dilation(~cell_valid, structure=np.ones((3, 3), dtype=bool))
+    inlaid_eye = (cell_mat == MAT_EYE) & (~bg_near)
+    in_out = out_mask & (~bg_near)
+    org_m = cell_mat == MAT_ORGANIC
+    arm_m = cell_mat == MAT_HARD_ARMOR
+    org_e = org_m | inlaid_eye
+    arm_e = arm_m | inlaid_eye
+    br_org_v = np.zeros((h, w), dtype=bool)
+    br_org_h = np.zeros((h, w), dtype=bool)
+    br_arm_v = np.zeros((h, w), dtype=bool)
+    br_arm_h = np.zeros((h, w), dtype=bool)
+    if h >= 3:
+        br_org_v[1:-1, :] = in_out[1:-1, :] & org_e[:-2, :] & org_e[2:, :]
+        br_arm_v[1:-1, :] = in_out[1:-1, :] & arm_e[:-2, :] & arm_e[2:, :]
+    if w >= 3:
+        br_org_h[:, 1:-1] = in_out[:, 1:-1] & org_e[:, :-2] & org_e[:, 2:]
+        br_arm_h[:, 1:-1] = in_out[:, 1:-1] & arm_e[:, :-2] & arm_e[:, 2:]
+    bridged_interior = interior | inlaid_eye | br_org_v | br_org_h | br_arm_v | br_arm_h
+
     # Process connected interior components so unrelated patches in a rect don't merge into one giant dome
-    work_mask = interior if np.any(interior) else cell_valid
+    work_mask = bridged_interior if np.any(bridged_interior) else cell_valid
     lbl, nc = label(work_mask, structure=_CONN4)
     for cid in range(1, nc + 1):
-        cm = lbl == cid
+        cm_full = lbl == cid
+        cm = cm_full & (interior if np.any(interior) else cell_valid)
         area = int(cm.sum())
         if area < 4:
-            nrm[cm] = (0.0, 0.0, 1.0)
+            if area > 0:
+                nrm[cm] = (0.0, 0.0, 1.0)
             continue
-        pad_cm = np.pad(cm, 2, mode="constant", constant_values=False)
+        pad_cm = np.pad(cm_full, 2, mode="constant", constant_values=False)
         d = distance_transform_edt(pad_cm).astype(np.float32)
         d_max = max(float(d.max()), 2.5)
         u = np.clip(d / d_max, 0.0, 1.0)
@@ -132,11 +156,13 @@ def _compute_cell_dome_and_ao(
         gy = (sobel(h_sm, axis=0) / 8.0)[2:-2, 2:-2]
         u_in = u[2:-2, 2:-2]
 
-        # Base dome normal (+x right, +y up in normal space) calibrated to F0 relief
-        nx = -gx * 1.25
-        ny = gy * 1.25
-        nz = np.full((h, w), 0.76, dtype=np.float32) + 0.20 * u_in
-        n_base = np.stack([nx, ny, nz], axis=-1)
+        # Material-distinct dome curvature calibrated to Frame-0 Nz distribution (zero flattening pop)
+        is_hard_px = cell_mat == MAT_HARD_ARMOR
+        grad_scale = np.where(is_hard_px, 1.65, 1.45).astype(np.float32)
+        nz_base = np.where(is_hard_px, 0.56, 0.64).astype(np.float32) + 0.24 * u_in
+        nx = -gx * grad_scale
+        ny = gy * grad_scale
+        n_base = np.stack([nx, ny, nz_base], axis=-1)
         n_base = normalize_vectors(n_base)
 
         # Shadow conditioning toward L_cal matching sculpt_v3.py weight
@@ -154,7 +180,7 @@ def _compute_cell_dome_and_ao(
             nrm[cm] = n_base[cm]
 
         # Concave BW deep-shadow AO matching sculpt_v3.py
-        dist_edge = distance_transform_edt(cm).astype(np.float32)
+        dist_edge = distance_transform_edt(cm_full).astype(np.float32)
         edge_prox = np.clip(1.0 - dist_edge / 4.0, 0.0, 1.0)
         deep_sh = np.clip((-sh_sm - 0.18) / 0.65, 0.0, 1.0)
         occ_bw = 0.42 * deep_sh * (0.45 + 0.55 * edge_prox)
@@ -178,10 +204,9 @@ def _compute_cell_dome_and_ao(
             1.0,
         )
 
-    # Smooth slightly strictly inside interior
+    # Edge-preserving intra-component normal coherence matching sculpt_v3.py
     if np.any(interior):
-        nrm_sm = masked_gaussian(nrm, interior, sigma=0.7)
-        nrm[interior] = normalize_vectors(nrm_sm[interior])
+        nrm = smooth_normals_coherence(nrm, lbl.astype(np.int32), cell_mat, cell_valid, dot_thresh=0.90)
 
     # Outlines inherit nearest interior normal/AO so silhouette rim matches seamlessly
     if np.any(out_mask) and np.any(interior):
@@ -213,6 +238,7 @@ def _apply_multi_mc_contact_ao(
     atlas_ao: np.ndarray,
     atlas_mat: np.ndarray,
     atlas_idx: np.ndarray,
+    atlas_alb: np.ndarray,
     non_f0_mask: np.ndarray,
     eye_closed_mask: np.ndarray,
     mcss_anim: dict[str, Any],
@@ -278,6 +304,7 @@ def _apply_multi_mc_contact_ao(
             ay_map = np.full((H, W), -1, dtype=np.int32)
             ax_map = np.full((H, W), -1, dtype=np.int32)
             mat_c = np.zeros((H, W), dtype=np.uint8)
+            alb_c = np.zeros((H, W, 3), dtype=np.int16)
             has_target_cell = False
 
             # NMCR nodes are front-to-back -> iterate back-to-front assigning increasing z_order
@@ -320,6 +347,7 @@ def _apply_multi_mc_contact_ao(
                             ay_map[dy, dx] = ay
                             ax_map[dy, dx] = ax
                             mat_c[dy, dx] = atlas_mat[ay, ax]
+                            alb_c[dy, dx] = atlas_alb[ay, ax, :3].astype(np.int16)
                             if target_atlas[ay, ax]:
                                 has_target_cell = True
 
@@ -346,6 +374,22 @@ def _apply_multi_mc_contact_ao(
                     continue
                 fg_edge = fg_mask & near_outline
                 d1_direct = binary_dilation(fg_mask, iterations=1) & bg_mask & (~near_outline)
+                # Exclude seamless MCSS joints where bg touches fg of the same material & flat albedo
+                if np.any(d1_direct):
+                    same_joint = np.zeros((H, W), dtype=bool)
+                    for sdy, sdx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                        y0_d, y1_d = max(0, -sdy), min(H, H - sdy)
+                        x0_d, x1_d = max(0, -sdx), min(W, W - sdx)
+                        y0_s, y1_s = max(0, sdy), min(H, H + sdy)
+                        x0_s, x1_s = max(0, sdx), min(W, W + sdx)
+                        hit_j = (
+                            d1_direct[y0_d:y1_d, x0_d:x1_d]
+                            & fg_mask[y0_s:y1_s, x0_s:x1_s]
+                            & (mat_c[y0_d:y1_d, x0_d:x1_d] == mat_c[y0_s:y1_s, x0_s:x1_s])
+                            & (np.abs(alb_c[y0_d:y1_d, x0_d:x1_d] - alb_c[y0_s:y1_s, x0_s:x1_s]).max(axis=-1) <= 2)
+                        )
+                        same_joint[y0_d:y1_d, x0_d:x1_d] |= hit_j
+                    d1_direct &= ~same_joint
                 if not np.any(fg_edge) and not np.any(d1_direct):
                     continue
                 if np.any(fg_edge):
@@ -550,6 +594,7 @@ def process_full_atlas(species: str, view: str, cfg: dict[str, Any]) -> dict[str
             o_alb, o_sh, o_mat, ob = apply_border_preserving_deshade(
                 op_idx, op_valid, palette, o_alb, o_sh, o_mat, deshade_cfg
             )
+            o_mat, _ = unify_same_color_materials(o_mat, o_alb[..., :3])
             o_nrm, o_ao = _compute_cell_dome_and_ao(op_valid, o_sh, o_mat, l_cal)
             case_a_atlas[et : et + eh, es : es + ew][op_uncov] |= ob["case_a_mask"][op_uncov]
             case_b_atlas[et : et + eh, es : es + ew][op_uncov] |= ob["case_b_mask"][op_uncov]
@@ -610,6 +655,7 @@ def process_full_atlas(species: str, view: str, cfg: dict[str, Any]) -> dict[str
             c_alb, c_sh, c_mat, cb = apply_border_preserving_deshade(
                 cl_idx, cl_valid, palette, c_alb, c_sh, c_mat, deshade_cfg
             )
+            c_mat, _ = unify_same_color_materials(c_mat, c_alb[..., :3])
             # Interpolate face normal & AO smoothly from surrounding non-delta open-eye pixels
             src_mask = same_mask & (op_mat_s != MAT_EYE) & (op_mat_s != MAT_OUTLINE)
             if not np.any(src_mask):
@@ -676,12 +722,22 @@ def process_full_atlas(species: str, view: str, cfg: dict[str, Any]) -> dict[str
         c_alb, c_sh, c_mat, cb = apply_border_preserving_deshade(
             cell_idx, cell_valid, palette, c_alb, c_sh, c_mat, deshade_cfg
         )
+        c_mat, _ = unify_same_color_materials(c_mat, c_alb[..., :3])
 
         dome_nrm, dome_ao = _compute_cell_dome_and_ao(cell_valid, c_sh, c_mat, l_cal)
 
         # Case 2a: Partially Frame-0 covered cell (sliding/rotating limb)
         if np.any(cell_f0 & cell_valid):
-            src_f0 = cell_f0 & cell_valid
+            f0_mat_slice = atlas_mat[y0:y1, x0:x1]
+            src_f0 = (
+                cell_f0
+                & cell_valid
+                & (f0_mat_slice != MAT_OUTLINE)
+                & (f0_mat_slice != MAT_EYE)
+                & (f0_mat_slice != MAT_EMISSIVE)
+            )
+            if not np.any(src_f0):
+                src_f0 = cell_f0 & cell_valid
             _, (ny_i, nx_i) = distance_transform_edt(~src_f0, return_indices=True)
             ext_nrm = atlas_nrm[y0:y1, x0:x1][ny_i, nx_i].copy()
             ext_ao = atlas_ao[y0:y1, x0:x1][ny_i, nx_i].copy()
@@ -735,6 +791,7 @@ def process_full_atlas(species: str, view: str, cfg: dict[str, Any]) -> dict[str
             c_alb, c_sh, c_mat, cb = apply_border_preserving_deshade(
                 sub_idx, sub_val, palette, c_alb, c_sh, c_mat, deshade_cfg
             )
+            c_mat, _ = unify_same_color_materials(c_mat, c_alb[..., :3])
             c_nrm, c_ao = _compute_cell_dome_and_ao(sub_val, c_sh, c_mat, l_cal)
             c_van = vanilla_atlas[y0:y1, x0:x1]
             creases, brow_ridge, armor_bevel = detect_structural_micro_details(c_sh, c_mat, albedo_rgb=c_alb[..., :3])
@@ -758,7 +815,7 @@ def process_full_atlas(species: str, view: str, cfg: dict[str, Any]) -> dict[str
 
     # --- PASS 4: Multi-MC z_order contact AO on non-F0 animated cells ---
     multi_mc_ao_px = _apply_multi_mc_contact_ao(
-        atlas_ao, atlas_mat, atlas_idx, non_f0_cell_mask, eye_closed_final, mcss_anim, l_cal
+        atlas_ao, atlas_mat, atlas_idx, atlas_alb, non_f0_cell_mask, eye_closed_final, mcss_anim, l_cal
     )
 
     # Strict invariants over ALL opaque atlas pixels

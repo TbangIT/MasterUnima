@@ -98,9 +98,9 @@ Parallel batching: run `--stage extract`, `3d`, `lighting` per species concurren
 
 ### Step 3 — Export `.esr` Binary Packs (`export_eidos_assets.py`)
 ```bash
-python3 export_eidos_assets.py --out ../eidos_data/remaster
+python3 export_eidos_assets.py --out ../eidos_data/remaster --verify
 ```
-Automatically prefers `out/lighting/<species>/v5_atlas/` when present.
+Automatically prefers `out/lighting/<species>/v5_atlas/` when present, writes `ESR2` packs with optional emissive payloads, and verifies round-trip invariants with `--verify`.
 
 ---
 
@@ -138,6 +138,7 @@ Automatically prefers `out/lighting/<species>/v5_atlas/` when present.
 - `unify_same_color_materials`: **Gate `same_color_diff_material_seams == 0`**.
 - `segment_seamless_subparts_v3` + fixed-point closure: **Gate `seamless_false_splits == 0`**.
 - **Step A+ Multi-View Bank (`±12°`, `+0.06` margin)**: per-subpart camera selection (`0.65 * cov + 0.35 * max(0, corr)`).
+- **Macro EDT & `inlaid_eye` crater-fill**: uncapped large-volume radii (`rad_macro`, `irad_macro`/`irad_m` up to `28.0 px`, macro 3D weight `0.22`), inlaid eyes (`MAT_EYE & ~bg_near`) filled in `pmask_edt`/`organic_volume`/`armor_volume`, and `smooth_normals_coherence(dot_thresh=0.90)` inside each `(subpart_id, mat_id)`.
 - **V5 `HARD_ARMOR` Relief**: bridges 1px internal outlines into `armor_volume`; when `ov_frac >= 0.35`, fuses `0.42 * N_3d + 0.33 * N_armor_vol + 0.25 * N_bevel`.
 - **V5 Inter-Part & Internal-Crease Cavity AO**:
   - Strengthened `occ_z` (`0.38*d1 + 0.20*d2 + 0.32*sh1 + 0.22*sh2 + 0.12*sh3 + 0.24*d1_direct`, clip `0.92`, excluding `MAT_EYE`/`MAT_EMISSIVE`).
@@ -152,42 +153,44 @@ Automatically prefers `out/lighting/<species>/v5_atlas/` when present.
 - **Stage 4b (`atlas_cells.py` → `out/lighting/<species>/v5_atlas/`)**:
   - Seeds F0 V4 pixels 1:1 from `atlas_coords.npy`.
   - **Pass 1 (`mepachi` eyes)**: isolates `eye_delta`, promotes sclera/iris to `MAT_EYE`, copies ALL identical open→closed pixels 1:1 (`max_eye_identical_nrm_diff == 0.0`, `max_eye_identical_ao_diff == 0.0`), preserves dark eyelid strokes.
-  - **Pass 2–3 (non-F0 body cells & islands)**: border-preserving de-shading per cell, calibrated dome (`nz=0.76+0.20*u`, `gx/gy * 1.25`, `delta_s * 0.52`), `occ_bw` + `occ_crease`, and Stage 4 micro-details.
-  - **Pass 4 (`_apply_multi_mc_contact_ao`)**: assembles every `NMCR` multi-cell group (+ alternate swapping cells) and applies real `z_order` overhang contact AO strictly to non-F0 pixels (never modifies F0 or closed-eye transfers).
+  - **Pass 2–3 (non-F0 body cells & islands)**: `unify_same_color_materials` across Pass 1–3 (`atlas_seams == 0` over full `256×128` atlas); Pass 2a restricts `src_f0` to structural interior pixels; per-cell `Case A/B` de-shading, internal-outline + `inlaid_eye` bridging, material-distinct dome (`MAT_HARD_ARMOR` `grad=1.65, nz=0.56+0.24*u` vs `MAT_ORGANIC` `grad=1.45, nz=0.64+0.24*u`), `occ_bw` + `occ_crease`, `smooth_normals_coherence(dot_thresh=0.90)`, and Stage 4 micro-details.
+  - **Pass 4 (`_apply_multi_mc_contact_ao`)**: assembles every `NMCR` multi-cell group (+ alternate swapping cells) and applies real `z_order` overhang contact AO strictly to non-F0 pixels (excluding seamless same-material / `max|ΔRGB| <= 2` flat-albedo joints from `d1_direct`).
 - **Stage 4c (`emissive_zones.py`)**: isolates declarative `bright` (`alpha=255`) and `soft` (`alpha=90`) masks, restores vanilla RGB and `AO=1.0`, and enforces `assert np.array_equal(atlas_nrm, normal_before)`.
 
 ![Stage 4-4c 2x6 Debug Audit Strip: Samurott](images/04_stage3_deshade_audit_samurott.png)
 ![Stage 4-4c 2x6 Debug Audit Strip: Emboar](images/05_stage3_deshade_audit_emboar.png)
 
-### Stage 5 — Hybrid Cel-Shading, Recommended Presets & Simulators (`cel_render_v4_hybrid.py`, `build_pilot_animated_demo.py`, `build_interactive_demo.py`)
+### Stage 5 — Unified Hybrid Cel-Shading, Recommended Presets & Simulators (`cel_shader_v5.py`, `cel_render_v4_hybrid.py`, `build_pilot_animated_demo.py`, `build_interactive_demo.py`)
+- **Single-source-of-truth shader (`cel_shader_v5.py`)**: strictly per-pixel + 2px `near_sil` (`0/255` Python↔JS parity, `smoothstep(soft=0.022)`, hue-safe shadows `warm_y`, proportional perceptual guardrails `[y_min, y_max]`, outlines `mat=6` untouched).
 - **Hybrid Equation**:
   ```text
   s_hybrid = w_match * dot(N, L_cal) + (1 - w_match) * dot(N, L_dyn)
-  shade    = s_hybrid * (0.48 + 0.52 * AO)
+  shade    = s_hybrid * ((1 - ao_w) + ao_w * AO)
   ```
 - **Canonical Preset Defaults**:
-  - `fixed`: `w_match = 0.35`, `az = 0°`, `el = 55°`, `bright = 1.10`, `aoWeight = 0.56`.
-  - `day`: **`w_match = 0.25`**, `az = 48°`, `el = 35°`.
-  - `sunset`: **`w_match = 0.25`**, `az = 50°`, `el = 14°` + warm rim (`0.22`).
-  - `night`: **`w_match = 0.25`**, `az = -38°`, `el = 44°` + cool rim (`0.20`).
-  - `matched`: `w_match = 1.00`, `az = 0°`, `el = 30°`.
-- **Recommended V5 Effects (`pilot_animated.html`)**:
-  - **Dir Light Intensity**: **`0.10`** (`mat 2/3`: `1.12×`, `mat 1`: `0.72×`, 2px `nearSil` + grazing ridge).
-  - **Bloom Intensity**: **`0.40×`** (dual-lobe screen bloom + normal-facing bounce `max(0.25, dot(N, dir_to_emissive))`).
-  - **Note on 1px rotation at DS 1×**: `eidos` uses `GL_NEAREST`; 1px lines on rotating quads flicker at native `256×192` DS resolution identically on Vanilla and V5, and stay crisp at HD internal resolution.
+  - `fixed`: `w_match = 0.35`, `az = 0°`, `el = 55°`, `bright = 1.10`, `aoWeight = 0.56`, `bloom_mult = 0.35`.
+  - `day`: **`w_match = 0.25`**, `az = 48°`, `el = 35°`, `bloom_mult = 0.25`.
+  - `sunset`: **`w_match = 0.25`**, `az = 50°`, `el = 14°`, `bloom_mult = 0.70` + warm rim (`0.22`).
+  - `night`: **`w_match = 0.25`**, `az = -38°`, `el = 44°`, `bloom_mult = 1.00` + cool rim (`0.20`).
+  - `matched`: `w_match = 1.00`, `az = 0°`, `el = 30°`, `bloom_mult = 0.25`.
+- **Recommended V5 Effects (`pilot_animated.html` & `cel_render_v4_hybrid.py` from `v5_atlas/`)**:
+  - **Dir Light Intensity**: **`0.14`** (`mat 2/3`: `1.25 + 0.35*dark_t`, `mat 1`: `0.55`, 2px `nearSil` + grazing ridge).
+  - **Bloom Intensity**: **`0.40×`** (protected dual-lobe separable bloom: zero spill/halo on `MAT_OUTLINE (6)` and `MAT_EYE (4)`, `0.65*facing` body spill, `0.35×` screen halo on non-emissive body).
+  - **HD quad rotation (`renderHdFrame()`)**: `pilot_animated.html` rasterizes rotated MCSS quads at native HD `zoom×` (`imageSmoothingEnabled = false`), eliminating 1px head flicker (whereas native `1×` DS `256×192` still flickers identically on Vanilla and V5).
 
-![Stage 5 V5 Showcase Gallery (w_match=0.25, Dir Light=0.10, Bloom=0.40x)](images/12_gen5_showcase_gallery.png)
+![Stage 5 V5 Showcase Gallery (historical Dir Light=0.10 snapshot; current default 0.14)](images/12_gen5_showcase_gallery.png)
 
 ### Stage 6 — Mandatory Numeric Gates & Visual Audit
 - `static_IoU >= 0.85` (`[WARN]` below `0.96`)
 - `‖N‖ == 1.0 ± 1e-4`, `Nz >= 0.30`, `AO ∈ [0.35, 1.0]`
-- `seamless_false_splits == 0`, `same_color_diff_material_seams == 0`
+- `seamless_false_splits == 0`, `same_color_diff_material_seams == 0`, `atlas_seams == 0`
 - `atlas_coverage == 100.0%`
 - `max_eye_identical_nrm_diff == 0.0`, `max_eye_identical_ao_diff == 0.0`
 - `emissive_normal_diff == 0.0`
+- Python↔JS shader parity `<= 1/255` (measured `0/255` across all 5 presets)
 - `node --check` exit code `0` on generated HTML/JS
 - Single visual audit: `out/lighting/<species>/v4_detail/debug_audit_strip.png` (2×6).
 
 ### Stage 7 — Eidos `.esr` Runtime Packaging (`export_eidos_assets.py`)
-- Binary pack `<monsno>[_f]_<front|back>.esr` (`ESR1` 52-byte header `<4sIIHHHHQ3f2f`, FNV-1a 64-bit `atlas_alpha_hash`, `L_cal`, `flame_uv`, and 4 RGBA8 payloads), preferring `v5_atlas/` when present.
+- Binary pack `<monsno>[_f]_<front|back>.esr` (`ESR2` 64-byte header `<4sIIHHHHQ3f2fffII`, `flags` bitmask `bit0=is_back | bit1=is_female | bit2=has_emissive`, FNV-1a 64-bit `atlas_alpha_hash`, `L_cal`, `flame_uv`, `bloom_radius`, `bloom_strength`, emissive pixel counts, 4 base RGBA8 payloads, and conditional `atlas_emissive`/`asm_emissive` RGBA8 payloads when `flags & 4`), preferring `v5_atlas/` when present. Use `--verify` for round-trip verification.
 - Supported across desktop OpenGL/GLES3, SDL3 GPU (Vulkan/D3D12/Metal), and Android (`$EIDOS_PUBLIC_DIR/remaster`).
