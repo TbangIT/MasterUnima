@@ -37,12 +37,12 @@ PRESETS_V5: dict[str, dict[str, Any]] = {
         "az": 0.0,
         "el": 55.0,
         "w_match": 0.35,
-        "bright": 1.10,
-        "ao_weight": 0.56,
+        "bright": 1.04,
+        "ao_weight": 0.28,
         "bloom_mult": 0.35,
         "light": (1.02, 1.02, 1.00),
-        "shadow": (0.74, 0.72, 0.80),
-        "deep": (0.56, 0.54, 0.66),
+        "shadow": (0.81, 0.79, 0.85),
+        "deep": (0.69, 0.67, 0.76),
         "rim": None,
         "rim_str": 0.0,
     },
@@ -52,27 +52,27 @@ PRESETS_V5: dict[str, dict[str, Any]] = {
         "el": 35.0,
         "w_match": 0.25,
         "bright": 1.00,
-        "ao_weight": 0.52,
+        "ao_weight": 0.26,
         "bloom_mult": 0.25,
         "light": (1.00, 0.99, 0.96),
-        "shadow": (0.72, 0.70, 0.78),
-        "deep": (0.54, 0.52, 0.64),
+        "shadow": (0.79, 0.77, 0.82),
+        "deep": (0.67, 0.65, 0.73),
         "rim": None,
         "rim_str": 0.0,
     },
     "sunset": {
         "name": "Sunset",
-        "az": 50.0,
+        "az": 35.0,
         "el": 14.0,
         "w_match": 0.25,
         "bright": 1.00,
-        "ao_weight": 0.52,
+        "ao_weight": 0.26,
         "bloom_mult": 0.70,
-        "light": (0.98, 0.82, 0.66),
-        "shadow": (0.48, 0.42, 0.64),
-        "deep": (0.34, 0.29, 0.50),
-        "rim": (1.05, 0.72, 0.42),
-        "rim_str": 0.22,
+        "light": (0.98, 0.85, 0.70),
+        "shadow": (0.62, 0.54, 0.65),
+        "deep": (0.53, 0.46, 0.56),
+        "rim": (1.02, 0.76, 0.48),
+        "rim_str": 0.07,
     },
     "night": {
         "name": "Night",
@@ -80,13 +80,13 @@ PRESETS_V5: dict[str, dict[str, Any]] = {
         "el": 44.0,
         "w_match": 0.25,
         "bright": 1.00,
-        "ao_weight": 0.52,
+        "ao_weight": 0.26,
         "bloom_mult": 1.00,
         "light": (0.76, 0.82, 0.94),
-        "shadow": (0.40, 0.44, 0.64),
-        "deep": (0.28, 0.31, 0.48),
+        "shadow": (0.49, 0.53, 0.71),
+        "deep": (0.41, 0.45, 0.61),
         "rim": (0.78, 0.88, 1.05),
-        "rim_str": 0.20,
+        "rim_str": 0.07,
     },
     "matched": {
         "name": "Matched",
@@ -94,18 +94,18 @@ PRESETS_V5: dict[str, dict[str, Any]] = {
         "el": 30.0,
         "w_match": 1.00,
         "bright": 1.00,
-        "ao_weight": 0.52,
+        "ao_weight": 0.26,
         "bloom_mult": 0.25,
         "light": (1.00, 1.00, 0.99),
-        "shadow": (0.72, 0.70, 0.78),
-        "deep": (0.54, 0.52, 0.64),
+        "shadow": (0.79, 0.77, 0.82),
+        "deep": (0.67, 0.65, 0.73),
         "rim": None,
         "rim_str": 0.0,
     },
 }
 
 DEFAULT_DIR_LIGHT_ON = True
-DEFAULT_DIR_LIGHT_STR = 0.14
+DEFAULT_DIR_LIGHT_STR = 0.045
 DEFAULT_BLOOM_ON = True
 DEFAULT_BLOOM_SCALE = 0.40
 
@@ -440,7 +440,7 @@ def shade_sprite_v5(
     t_mid = 0.20 + 0.56 * ez_pos
     t_deep = max(0.04, t_mid - 0.26)
     t_catch = min(0.93, t_mid + 0.20)
-    soft = 0.022
+    soft = 0.0
 
     l_col = np.array([p["light"][0] * br_k, p["light"][1] * br_k, p["light"][2] * br_k], dtype=np.float32)
     s_col = np.array(p["shadow"], dtype=np.float32)
@@ -502,9 +502,14 @@ def shade_sprite_v5(
         is_hard = (m_s == 2) | (m_s == 3)
 
         off = np.where(m_s == 2, 0.025, np.where(m_s == 3, 0.010, 0.0)).astype(np.float32)
-        w_shad = smoothstep(t_deep + off - soft, t_deep + off + soft, sh)[..., None]
-        w_lit = smoothstep(t_mid + off - soft, t_mid + off + soft, sh)[..., None]
-        w_catch = smoothstep(t_catch - soft, t_catch + soft, sh)[..., None]
+        if soft <= 0.0:
+            w_shad = (sh >= t_deep + off).astype(np.float32)[..., None]
+            w_lit = (sh >= t_mid + off).astype(np.float32)[..., None]
+            w_catch = (sh >= t_catch).astype(np.float32)[..., None]
+        else:
+            w_shad = smoothstep(t_deep + off - soft, t_deep + off + soft, sh)[..., None]
+            w_lit = smoothstep(t_mid + off - soft, t_mid + off + soft, sh)[..., None]
+            w_catch = smoothstep(t_catch - soft, t_catch + soft, sh)[..., None]
 
         # Hue-safe shadow tinting (prevents pure yellows/golds turning olive-green under cool shadows)
         warm_y = smoothstep(0.08, 0.35, a_s[:, 0] - a_s[:, 2]) * smoothstep(0.28, 0.65, a_s[:, 1])
@@ -515,15 +520,15 @@ def shade_sprite_v5(
         ds_safe = ds_col[None, :] + (ds_neu - ds_col[None, :]) * wy_k
 
         # Explicit proportional darkening floor (ZERO flat additive gray washout!)
-        deep_min = 0.36 + 0.30 * dark_t
-        shad_min = 0.50 + 0.28 * dark_t
+        deep_min = 0.45 + 0.30 * dark_t
+        shad_min = 0.58 + 0.28 * dark_t
         dl = np.maximum(0.299 * ds_safe[:, 0] + 0.587 * ds_safe[:, 1] + 0.114 * ds_safe[:, 2], 1e-4)
         sl = np.maximum(0.299 * s_safe[:, 0] + 0.587 * s_safe[:, 1] + 0.114 * s_safe[:, 2], 1e-4)
         ds_eff = ds_safe * np.maximum(1.0, deep_min / dl)[..., None]
         s_eff = s_safe * np.maximum(1.0, shad_min / sl)[..., None]
 
-        sat_deep = np.where(m_s == 1, 1.16, np.where(m_s == 2, 1.10, 1.00)).astype(np.float32)[..., None]
-        sat_shad = np.where(m_s == 1, 1.14, np.where(m_s == 2, 1.08, 1.00)).astype(np.float32)[..., None]
+        sat_deep = np.where(m_s == 1, 1.04, np.where(m_s == 2, 1.025, 1.00)).astype(np.float32)[..., None]
+        sat_shad = np.where(m_s == 1, 1.035, np.where(m_s == 2, 1.02, 1.00)).astype(np.float32)[..., None]
         hi_shad_scale = (1.0 - 0.06 * hi_w).astype(np.float32)[..., None]
 
         luma_c = luma[..., None]
@@ -547,8 +552,8 @@ def shade_sprite_v5(
         # Material-strict catchlight (hard armor/claws gleam; dark matte fur stays rich!)
         catch_amt = np.where(
             is_hard,
-            0.075 + 0.055 * dark_t + 0.030 * hi_w,
-            0.035 * hi_w,
+            0.0285 + 0.021 * dark_t + 0.011 * hi_w,
+            0.013 * hi_w,
         ).astype(np.float32)[..., None]
         c_catch = c_lit + catch_amt * l_col_eff
 
@@ -583,14 +588,14 @@ def shade_sprite_v5(
                 base_rim = np.where((n_dot_e > 0.14) & (sh > 0.20), float(p["rim_str"]), 0.0)
             else:
                 base_rim = np.zeros_like(sh)
-            dyn_rim = back_rim_amt * 0.42 if back_rim_amt > 0.01 else 0.0
+            dyn_rim = back_rim_amt * 0.15 if back_rim_amt > 0.01 else 0.0
             tr = np.where(has_ns, np.maximum(base_rim, dyn_rim), 0.0).astype(np.float32)[..., None]
             rgb = rgb + tr * rim_col[None, :] * (0.38 + 0.62 * a_s)
 
         # Final global hue-preserving luminance guardrail clamp (Paletti)
         y_cur = 0.299 * rgb[:, 0] + 0.587 * rgb[:, 1] + 0.114 * rgb[:, 2]
-        y_min = luma * (0.32 + 0.30 * dark_t)
-        y_max = np.minimum(1.0, luma * (1.36 - 0.18 * hi_w) + np.where(is_hard, 0.14, 0.05))
+        y_min = luma * (0.41 + 0.30 * dark_t)
+        y_max = np.minimum(1.0, luma * (1.12 - 0.18 * hi_w) + np.where(is_hard, 0.05, 0.02))
         scale_clamp = np.ones_like(y_cur)
         lo_hit = (y_cur > 1e-4) & (y_cur < y_min)
         hi_hit = (y_cur > 1e-4) & (y_cur > y_max)
