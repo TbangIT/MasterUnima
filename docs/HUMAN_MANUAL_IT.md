@@ -88,23 +88,25 @@ MasterUnima usa il modello 3D come guida anatomica, lasciando ai pixel 2D origin
 
 ## 3. Architettura End-to-End, Confronto V4 vs V5 e Comandi
 
-### Catena dei processi
+### Catena dei processi reale
 
-```mermaid
-flowchart TD
-    NARC["NARC a/0/0/4\nSprite + Atlas + NCLR + NCEC/NANR/NMCR/NMAR"] --> INSP["inspect_species.py --init-config\nEstrazione 2D, rampe HSV, EYE?, EMISSIVE?, bozza JSON"]
-    M3D["Modello 3D (.glb Draco / .DAE)"] --> INSP
-    INSP --> CFG["configs/<specie>.json\nMateriali 1..6, deshade, emissive_zones"]
-    CFG --> S2["Stage 2: Step A / A0 / B Hybrid\nCamera fov=4° + posa LBS 6 stadi"]
-    S2 --> S3A["Stage 3A: De-Shading + Case A/B\n+ Allineamento Core-Mass Protetto"]
-    S3A --> S3B["Stage 3B: Sculpt V3\nMerge Seamless + HARD_ARMOR 3D + Step A+ + AO + Step C"]
-    S3B --> S4["Stage 4: Micro-Dettagli\nContrasto locale, lineart 1-2px, eye_rim"]
-    S4 --> S4B["Stage 4b: Atlas V5 (atlas_cells.py)\nCopia 1:1 occhi mepachi + celle body + Multi-MC AO"]
-    S4B --> S4C["Stage 4c: Emissive Zones\nMaschera bright/soft (normal map invariata)"]
-    S4C --> GATES["Gate Deterministici + Telemetria 1-Blocco\n+ debug_audit_strip.png (2x6)"]
-    GATES --> S5["Stage 5: Simulatore Animato V5\n(w_match=0.25, Dir Light=0.10, Bloom=0.40x)"]
-    GATES --> S6["Stage 6: Export .esr (ESR1)\nPacchetti GPU per eidos"]
-```
+La pipeline distingue un **Onboarding manuale una tantum (Step 0)** dalla catena automatica eseguita da `run_pipeline.py`:
+
+![Mappa End-to-End MasterUnima V5 e bivi decisionali reali](images/00_pipeline_flowchart_it.png)
+*Mappa completa sincronizzata a `run_pipeline.py`, `auto_pose.py` e `deshade_and_normal.py`: ingressi diretti `NARC → Stage 1` e `Modello 3D → Stage 2`, bivi condizionali `YES/NO` (`POSE_MISMATCH`, `Core-Mass` con guardia d'ombra / fallback `zoom()`, `emissive_zones`), dipendenza reale `Stage 2 → Stage 3A` e flussi `Stage 4 → 4b → 4c → Gate → 5a/5b/6`.*
+
+### Perché esistono più step 3D (scelte ortogonali, non "toppe")
+
+Una domanda frequente è se `Step A0`, `Step B`, `Core-Mass Alignment`, `Step A+` e `Step C` siano rimedi a cascata per risultati mediocri degli step precedenti. **Non lo sono**: ciascuno risolve un problema geometrico o artistico **indipendente e ortogonale**, e si **auto-salta** (`0 ms` o fallback esatto `zoom()`) quando non serve:
+
+| Step | Problema ortogonale risolto | Quando si attiva / si salta |
+| :--- | :--- | :--- |
+| **`Step A0`** | Assi del file 3D esportati ruotati di 90°/180° | Solo se `POSE_MISMATCH = YES`; **saltato (`0 ms`)** se già dritto |
+| **`Step B Hybrid`** | Modello 3D neutro / T-pose rispetto alla posa di battaglia | Solo se ancora disallineato dopo `A0`; **saltato (`0 ms`)** se già in posa |
+| **`Step A`** | Scelta dell'angolazione globale migliore (`fov=4°`) | Sempre eseguito se `camera_mode = "auto"` |
+| **`Core-Mass Alignment`** | Appendici sottili (es. creste, code lunghe) che falsano il *tight bbox* 3D | Solo se supera `+0.025 IoU` **e** `Δr_shadow >= -0.02`; altrimenti **fallback esatto `zoom()`** |
+| **`Step A+ Multi-View (±12°)`** | "Prospettiva truccata" tipica della pixel art 2D (impossibile con una sola camera 3D) | Solo sulle singole sub-parti dove il guadagno supera `+0.06` (`+0.04` se `cov < 0.60`) |
+| **`Step C Confidence Gate`** | Differenza artistica reale tra il modello 3DS e lo sprite DS del 2010 | Pesa dinamicamente `occ_3d` verso neutro (`conf = clip(r_3d_sh / 0.20, 0, 1)`) per non sporcare l'AO 2D |
 
 ### Cosa cambia tra V4 e V5 (sostituzioni e aggiunte)
 
@@ -166,15 +168,23 @@ python3 export_eidos_assets.py --out ../eidos_data/remaster
 
 ## 5. Stage 2 — Ispezione (`--init-config`) e Guida 3D (`Step A`, `A0`, `B Hybrid`)
 
-**Codice**: [inspect_species.py](../inspect_species.py), [src/model3d/load_glb.py](../src/model3d/load_glb.py), [src/model3d/analyze_3d_models.py](../src/model3d/analyze_3d_models.py), [src/model3d/auto_pose.py](../src/model3d/auto_pose.py)
+**Codice**: [inspect_species.py](../inspect_species.py) *(Step 0)*, [src/model3d/load_glb.py](../src/model3d/load_glb.py), [src/model3d/analyze_3d_models.py](../src/model3d/analyze_3d_models.py), [src/model3d/auto_pose.py](../src/model3d/auto_pose.py) *(Stage 2)*
 
-- **Analisi palette automatica (`--init-config`)**:
-  - `EYE?`: indici colore che cambiano tra rettangolo occhio aperto e chiuso in `NCEC`.
-  - `RAMP#k`: raggruppamento HSV (hue `≤ 28°`, sat `≤ 0.35`) con mapping automatico `"lit:<idx>"`.
-  - `OUTLINE?` (`bg_touch ≥ 35%` o `luma < 45`), `CREASE?` (`45 ≤ luma < 75`), `EMISSIVE?` (`luma ≥ 155` e `sat ≥ 0.55`).
+Questa fase raccoglie due passaggi **distinti nel tempo**:
+
+### Step 0 — Onboarding una tantum (`inspect_species.py --init-config`)
+Si esegue **una sola volta per specie**, prima di `run_pipeline.py`, per leggere palette, celle `NCEC` e proporre la bozza `configs/<specie>.json` (mai sovrascritta senza `--force`):
+- `EYE?`: indici colore che cambiano tra rettangolo occhio aperto e chiuso in `NCEC`.
+- `RAMP#k`: raggruppamento HSV (hue `≤ 28°`, sat `≤ 0.35`) con mapping automatico `"lit:<idx>"`.
+- `OUTLINE?` (`bg_touch ≥ 35%` o `luma < 45`), `CREASE?` (`45 ≤ luma < 75`), `EMISSIVE?` (`luma ≥ 155` e `sat ≥ 0.55`).
+
+### Stage 2 — Guida 3D automatica (`run_stage_3d` dentro `run_pipeline.py`)
+Usa esclusivamente la silhouette 2D estratta nello **Stage 1** per preparare la guida 3D (senza dipendere dal de-shading):
 - **Camera quasi-ortografica (`fov=4°`, `--lens 500`)**: elimina la distorsione grandangolare sui render 3D.
-- **`Step A` & `Step A0`**: ricerca vincolata `front az ∈ [+12°, +48°]`, `back az ∈ [-160°, -122°]`, `el ∈ {4°, 12°, 20°}`; se `POSE_MISMATCH = YES`, testa i 24 orientamenti di 90° (`+0.10 IoU` e `-0.50 loss`).
-- **`Step B Hybrid`**: risolutore cinematico LBS a 6 stadi (`Waist/Spine` con guardia `head_is_upright`, `Head`, `Crests/Arms` mascherati, `Tail base`, `Tail tip` max `±90°`, sweep finale + pass Back dedicato se `back IoU < 0.42`). Saltato in `0 ms` se il modello è già in posa.
+- **`Step A`, `POSE_MISMATCH` & `Step A0`**: ricerca vincolata `front az ∈ [+12°, +48°]`, `back az ∈ [-160°, -122°]`, `el ∈ {4°, 12°, 20°}`. Il flag **`POSE_MISMATCH = YES`** scatta se e solo se **`|log(aspect_3d / aspect_2d)| > 0.45`** OPPURE **`fg_cov < 0.08`** OPPURE **`iou < 0.42`**. Solo in tal caso parte **Step A0**, che testa i 24 orientamenti di 90° e accetta la rotazione solo se `ΔIoU >= +0.10` **e** `Δloss >= 0.50` (`0 ms` di overhead sui modelli già dritti).
+- **`Step B Hybrid`**: parte se dopo `A0` permane `POSE_MISMATCH = YES` (o se `pose_mode = "auto_hybrid"`). Risolutore cinematico LBS a 6 stadi (`Waist/Spine` con guardia `head_is_upright`, `Head`, `Crests/Arms` mascherati, `Tail base`, `Tail tip` max `±90°`, sweep finale + pass Back dedicato se `back IoU < 0.42`, mantenuto solo se `ΔIoU > +0.03`). Saltato in `0 ms` se il modello è già in posa.
+
+*(Ogni step risolve un problema ortogonale descritto nella [Sezione 3](#perché-esistono-più-step-3d-scelte-ortogonali-non-toppe) e si auto-salta quando non necessario.)*
 
 ![Stage 2 Step A: Allineamento 3D Clay su Samurott #503](images/02_stage2_pose_check_stepA.png)
 *`pose_check.png` (Step A): `2D Front | 3D Front | 2D Back | 3D Back`.*
@@ -197,13 +207,14 @@ python3 export_eidos_assets.py --out ../eidos_data/remaster
 - **Case A** (bordo *sel-out* 1 px sul lato illuminato): `0.72 × pal_rgb + 0.28 × lit_base_rgb`, protetto come `MAT_OUTLINE` (`shadow = -0.35`) con continuazione curva di 1 passaggio.
 - **Case B** (bordo colorato 1 px sul lato in ombra, `luma >= 36.0`): `0.55 × pal_rgb + 0.45 × neutral_sibling`.
 
-### Allineamento 3D→2D *Core-Mass* con Doppia Guardia
-`compute_3d_to_2d_transform` valuta la baseline (*tight bbox* endpoint-aligned di `scipy.ndimage.zoom`) e candidati basati su percentili `(5,95)`, `(8,92)`, `(12,88)` (con rapporto d'aspetto in `[0.72, 1.38]`) più un raffinamento locale.  
-Un candidato sostituisce la baseline **solo** se:
-1. `IoU >= base_iou + 0.025`; **e**
-2. la correlazione d'ombra `Pearson r` non scende oltre `-0.02` (`cand_r >= base_r - 0.02`).
+### Allineamento 3D→2D *Core-Mass* e posizione delle due guardie
+`compute_3d_to_2d_transform` valuta la baseline (*tight bbox* endpoint-aligned di `scipy.ndimage.zoom`) e candidati basati su percentili `(5,95)`, `(8,92)`, `(12,88)` (con rapporto d'aspetto in `[0.72, 1.38]`) più un raffinamento locale.
 
-In caso contrario ritorna `is_override = False` ed esegue il percorso esatto `zoom()` con deriva `0.0000` (proteggendo sagome curve e sottili come `liepard_back`).
+Le guardie si attivano in **due punti diversi** della catena, perché in Stage 3A le ombre 3D (`sh3d`) non sono ancora state renderizzate:
+1. **Dentro Stage 3A (`deshade_and_normal.py`)**: usa `ref_normal.npy` / `ref_mask.npy` prodotti dallo **Stage 2** e applica `align_3d_to_2d` con la sola guardia di silhouette **`IoU >= base_iou + 0.025`**, unicamente per stimare la luce originale `L_orig` e produrre `shadow_map.npy`.
+2. **Nel ponte Stage 3A → Stage 3B (`_build_multiview_bank_3d` in `run_pipeline.py` + `sculpt_v3.py`)**: dopo che Jolteon renderizza le ombre clay 3D `sh3d` e le confronta con `shadow_map.npy`, si attiva la **doppia guardia completa** — `IoU >= base_iou + 0.025` **e** correlazione d'ombra `cand_r >= base_r - 0.02` (`Δr_shadow >= -0.02`).
+
+In mancanza dei requisiti, la funzione ritorna `is_override = False` ed esegue il percorso esatto `scipy.ndimage.zoom()` con deriva `0.0000` (proteggendo sagome curve e sottili come `liepard_back`).
 
 ![Strip di audit 2×6 aggiornata su Samurott #503](images/04_stage3_deshade_audit_samurott.png)
 *Nuova strip diagnostica 2×6 (`Vanilla | De-Shaded | Shadow | Normal V5 | AO V5 | Det+Emissive`) su Samurott (`#503`).*
@@ -212,12 +223,16 @@ In caso contrario ritorna `is_override = False` ed esegue il percorso esatto `zo
 
 ## 7. Stage 3B — Merge Seamless, `HARD_ARMOR` 3D, `Step A+`, AO e `Step C`
 
-**Codice**: [src/lighting/sculpt_v3.py](../src/lighting/sculpt_v3.py)
+**Codice**: [src/lighting/sculpt_v3.py](../src/lighting/sculpt_v3.py) *(alimentato da `_build_multiview_bank_3d` in [run_pipeline.py](../run_pipeline.py))*
 
-- **`unify_same_color_materials`** (`same_color_diff_material_seams == 0`) e **`segment_seamless_subparts_v3`** con chiusura a punto fisso (`seamless_false_splits == 0`).
-- **`Step A+` Multi-View (`±12°`, margine `+0.06`)**: seleziona per sub-parte tra camera centrale e due cugine (`0.65·cov + 0.35·max(0, corr)`).
-- **`HARD_ARMOR` 3D fusion**: unisce gli outline interni 1 px in `armor_volume` e quando `ov_frac >= 0.35` fonde:
-  $$\vec{N}_{\text{armor}} = \text{normalize}\!\left(0.42\,\vec{N}_{3D} + 0.33\,\vec{N}_{\text{armor\_vol}} + 0.25\,\vec{N}_{\text{bevel}}\right)$$
+- **Ponte 3A → 3B (`_build_multiview_bank_3d`)**: riceve la mesh 3D posata dallo Stage 2 e `shadow_map.npy` dallo Stage 3A, renderizza `sh3d` con Jolteon sulle 3 camere (`main`, `±12°`), applica `align_3d_to_2d` / `align_3d_shadow_to_2d` con la **doppia guardia (`+0.025 IoU` e `Δr_shadow >= -0.02`)** e fallback esatto `zoom()`, e conclude con **`Step A+` Multi-View (`±12°`, margine `+0.06`, oppure `+0.04` se `cov < 0.60`)**: risolve la "prospettiva truccata" della pixel art scegliendo per sub-parte tra camera centrale e due cugine (`0.65·cov + 0.35·max(0, corr)`).
+- **`unify_same_color_materials`** (`same_color_diff_material_seams == 0`) e **`segment_seamless_subparts_v3`** con chiusura a punto fisso (`seamless_false_splits == 0`) *(eseguiti sia nel ponte per lo scoring `Step A+`, sia in `sculpt_v3.py`)*.
+- **`HARD_ARMOR` 3D fusion**: unisce gli outline interni 1 px (`armor_volume`, $\vec{N}_{\text{vol}}$) e quando `ov_frac >= 0.35` fonde le tre componenti:
+
+$$
+\vec{N}_{\text{armor}} = \text{normalize}\left(0.42 \vec{N}_{3D} + 0.33 \vec{N}_{\text{vol}} + 0.25 \vec{N}_{\text{bevel}}\right)
+$$
+
 - **AO inter-parte e cavità interne**:
   - `occ_z` (contatto `z_order` tra sub-parti distinte, escludendo `MAT_EYE` e `MAT_EMISSIVE`): `0.38·d1 + 0.20·d2 + 0.32·sh1 + 0.22·sh2 + 0.12·sh3 + 0.24·d1_direct` (clip `0.92`).
   - `occ_crease` (solo su outline interni, esclusi i 2 px di bordo esterno): `0.20` su `MAT_HARD_ARMOR`, `0.10` su `MAT_ORGANIC`/`MAT_CLAW`, attenuata del `65%` in piena luce.
@@ -231,21 +246,24 @@ In caso contrario ritorna `is_override = False` ed esegue il percorso esatto `zo
 
 ## 8. Stage 4, 4b e 4c — Micro-Dettagli, Atlante Animato (`mepachi` + Multi-MC AO) e Zone Emissive
 
-### Stage 4 — Micro-dettagli (`src/lighting/preserve_micro_details.py`)
-Contrasto locale relativo (`sh_nbr - sh_px >= 0.30`, `|ΔRGB| <= 12`), lineart strutturale profonda 1–2 px (`shadow <= -0.60`, `thin_frac >= 0.85`, 85% pigmento) e `eye_rim` dedicato.
+Il flusso dati procede per **sovrapposizione non distruttiva** dal Frame 0 all'intero Atlas animato:
+`Stage 4 (Frame 0 assemblato in v4_detail/)` → `Stage 4b (scatter 1:1 di F0 + completamento delle sole celle non-F0 in v5_atlas/)` → `Stage 4c (maschera emissiva su v5_atlas/ senza toccare le normali)`.
+
+### Stage 4 — Micro-dettagli su Frame 0 (`src/lighting/preserve_micro_details.py`)
+Opera esclusivamente sullo **sprite Frame 0 assemblato** (`v4_detail/`): contrasto locale relativo (`sh_nbr - sh_px >= 0.30`, `|ΔRGB| <= 12`), lineart strutturale profonda 1–2 px (`shadow <= -0.60`, `thin_frac >= 0.85`, 85% pigmento) e `eye_rim` dedicato.
 
 ![Strip di audit 2×6 aggiornata su Emboar #500](images/05_stage3_deshade_audit_emboar.png)
 *Strip diagnostica 2×6 su Emboar (`#500`): l'ultima colonna evidenzia in ambra la maschera emissiva isolata su criniera e barba (senza coinvolgere i riccioli dorati della cintura).*
 
 ### Stage 4b — Atlante completo `NCEC` V5 (`src/lighting/atlas_cells.py`)
 Scrive `out/lighting/<specie>/v5_atlas/`:
-1. Semina 1:1 i pixel Frame 0 da V4.
+1. **Scatter 1:1 di F0**: copia fedelmente nell'Atlas `256×128` i pixel già rifiniti in `v4_detail/` senza ricalcolarli.
 2. **Pass 1 (`mepachi` occhi)**: isola `eye_delta`, promuove sclera/iride a `MAT_EYE` e **copia 1:1 identicamente** normali e AO sui pixel invariati tra aperto e chiuso (`max_eye_identical_nrm_diff == 0.0`, `max_eye_identical_ao_diff == 0.0`).
-3. **Pass 2–3 (celle body non-F0 e isole)**: de-shading `Case A/B` sulla silhouette della singola cella, cupola EDT calibrata su F0 (`nz = 0.76 + 0.20·u`, `gx/gy · 1.25`, `delta_s · 0.52`), `occ_bw` + `occ_crease` e micro-dettagli Stage 4.
+3. **Pass 2–3 (celle body non-F0 e isole)**: elabora solo le celle non presenti in Frame 0 con de-shading `Case A/B` sulla silhouette della singola cella, cupola EDT calibrata su F0 (`nz = 0.76 + 0.20·u`, `gx/gy · 1.25`, `delta_s · 0.52`), `occ_bw` + `occ_crease` e micro-dettagli Stage 4.
 4. **Pass 4 (`_apply_multi_mc_contact_ao`)**: assembla ogni gruppo `NMCR` (più celle alternate in `NANR`) e calcola la stessa AO di contatto `z_order` applicandola **solo** alle celle non-F0 (senza toccare F0, occhi chiusi, `MAT_EYE` o `MAT_EMISSIVE`). Questo uniforma il passaggio tra diversi keyframe di animazione (es. `MC 2 → MC 0 → MC 1`).
 
 ### Stage 4c — Zone Emissive (`src/lighting/emissive_zones.py`)
-Configurate tramite `emissive_zones` in `configs/<specie>.json`:
+Lavora **sopra** `v5_atlas/` tramite `emissive_zones` in `configs/<specie>.json`:
 - `mode: "cells"` quando lo stesso colore compare anche in parti non luminose (es. Emboar).
 - `mode: "palette"` quando gli indici sono unici (es. Golurk, Zekrom).
 - Supporta `palette_indices` (`alpha=255`) e opzionali `soft_palette_indices` (`alpha=90`).
@@ -264,7 +282,7 @@ Configurate tramite `emissive_zones` in `configs/<specie>.json`:
 **Codice**: [src/render/cel_render_v4_hybrid.py](../src/render/cel_render_v4_hybrid.py), [src/render/build_pilot_animated_demo.py](../src/render/build_pilot_animated_demo.py), [src/render/build_interactive_demo.py](../src/render/build_interactive_demo.py)
 
 ### Equazione ibrida e preset aggiornati
-$$s_{\text{hybrid}} = w_{\text{match}}\,(\vec{N}\cdot\vec{L}_{\text{cal}}) + (1 - w_{\text{match}})\,(\vec{N}\cdot\vec{L}_{\text{dyn}}), \qquad \text{shade} = s_{\text{hybrid}} \cdot (0.48 + 0.52 \cdot \text{AO})$$
+$$s_{\text{hybrid}} = w_{\text{match}} (\vec{N}\cdot\vec{L}_{\text{cal}}) + (1 - w_{\text{match}}) (\vec{N}\cdot\vec{L}_{\text{dyn}}), \qquad \text{shade} = s_{\text{hybrid}} \cdot (0.48 + 0.52 \cdot \text{AO})$$
 
 | Preset | `Azimuth` / `Elevation` | `w_match` | Note |
 | :--- | :---: | :---: | :--- |
@@ -274,10 +292,13 @@ $$s_{\text{hybrid}} = w_{\text{match}}\,(\vec{N}\cdot\vec{L}_{\text{cal}}) + (1 
 | **`Night`** | `-38°` / `+44°` | **`0.25`** | Toni lunari freddi + rim azzurro (`0.20`). |
 | **`Matched`** | `0°` / `+30°` | `1.00` | Riferimento fedele alla luce calibrata `L_cal`. |
 
+### Due output distinti nello Stage 5
+- **Stage 5a — Fogli studio statici 2×4 (`cel_render_v4_hybrid.py`, `--sheets` / `--stage render`)**: renderizza il Frame 0 statico (`v4_detail/`) nei preset `Matched` (`w_match = 1.00`) e `Day / Sunset / Night` (`w_match = 0.25`) per revisione rapida e comparazioni A/B. *(L'opzione `--with-demo` usa invece `build_interactive_demo.py` per rigenerare il monolite statico opzionale da 41 MB con lo stesso `w_match = 0.25`.)*
+- **Stage 5b — Simulatore animato V5 (`build_pilot_animated_demo.py` → `demo/pilot_animated.html` + `demo/pilot_data.js`)**: carica l'intero Atlas animato `v5_atlas/` con riproduzione MCSS reale a **60 FPS** (rotazione `(Nx, Ny)` sui quad ruotati), toggle `Animated / Static F0`, `Auto-Blink / Open / Closed` (`mepachi`), 4 sfondi 3D simulati e zero base64 nell'HTML.
+
 ### Effetti consigliati in `pilot_animated.html`
 - **`Dir Light Intensity`: `0.10`** *(range `0.00..1.50`)* — tocco molto discreto sul bordo interno di 2 px e sulle creste inclinate, differenziato tra materiali duri (`mat 2/3`: `1.12×`) e organici (`mat 1`: `0.72×`).
 - **`Bloom Intensity`: `0.40×`** *(range `0.00×..2.00×`)* — doppio lobo in `mix-blend-mode: screen` + rimbalzo sui pixel vicini pesato da `max(0.25, dot(N, dir_to_emissive))`.
-- **Simulatore animato (`demo/pilot_animated.html` + `demo/pilot_data.js`)**: riproduzione MCSS reale a 60 FPS (con rotazione `(Nx, Ny)` sui quad ruotati), toggle `Animated / Static F0`, `Auto-Blink / Open / Closed`, 4 sfondi 3D simulati e zero base64 nell'HTML.
 
 ![Foglio studio 2×4 aggiornato: Samurott Front](images/07_stage5_studio_sheet_samurott_front.png)
 ![Foglio studio 2×4 aggiornato: Samurott Back](images/08_stage5_studio_sheet_samurott_back.png)
