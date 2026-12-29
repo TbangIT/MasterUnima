@@ -311,6 +311,178 @@ def parse_nmcr_mc0(buf: bytes) -> list[dict[str, int]]:
     return nodes
 
 
+def parse_ncec(buf: bytes) -> dict[str, Any]:
+    """Parse MCSS NCEC cell table (body + mepachi eye quads) matching aletheia mcss.c."""
+    if len(buf) < 12:
+        raise ValueError("Invalid NCEC buffer")
+    cnt, size_x, size_y, ofs_x, ofs_y = struct.unpack_from("<IHHhh", buf, 0)
+    cells: list[dict[str, dict[str, Any]]] = []
+    for c in range(cnt):
+        v = struct.unpack_from("<12i", buf, 12 + c * 48)
+        cells.append(
+            {
+                "body": {
+                    "x": v[0] / 256.0,
+                    "y": v[1] / 256.0,
+                    "w": v[2] >> 12,
+                    "h": v[3] >> 12,
+                    "s": v[4] >> 12,
+                    "t": v[5] >> 12,
+                },
+                "eye": {
+                    "x": v[6] / 256.0,
+                    "y": v[7] / 256.0,
+                    "w": v[8] >> 12,
+                    "h": v[9] >> 12,
+                    "s": v[10] >> 12,
+                    "t": v[11] >> 12,
+                },
+            }
+        )
+    return {
+        "count": int(cnt),
+        "size_x": int(size_x),
+        "size_y": int(size_y),
+        "ofs_x": int(ofs_x),
+        "ofs_y": int(ofs_y),
+        "cells": cells,
+    }
+
+
+def parse_nanr_all(buf: bytes) -> list[dict[str, Any]]:
+    """Parse ALL cell animations and keyframes from NANR."""
+    if buf[:4] != b"RNAN" or buf[16:20] != b"KNBA":
+        raise ValueError("Invalid NANR header")
+    abnk = 24
+    n_anms, _n_frames, anm_ofs, frame_ofs, data_ofs = struct.unpack_from(
+        "<HHIII", buf, abnk
+    )
+    out: list[dict[str, Any]] = []
+    for a in range(n_anms):
+        nf, loop_start, dt, _at, play_mode, fo = struct.unpack_from(
+            "<HHHHII", buf, abnk + anm_ofs + a * 16
+        )
+        frames: list[dict[str, Any]] = []
+        total_dur = 0
+        for f in range(nf):
+            d_ofs, dur = struct.unpack_from("<IH", buf, abnk + frame_ofs + fo + f * 8)
+            total_dur += int(dur)
+            if dt == 0:
+                idx = struct.unpack_from("<H", buf, abnk + data_ofs + d_ofs)[0]
+                frames.append(
+                    {
+                        "cell": int(idx),
+                        "dur": int(dur),
+                        "rot": 0.0,
+                        "sx": 1.0,
+                        "sy": 1.0,
+                        "px": 0,
+                        "py": 0,
+                    }
+                )
+            elif dt == 1:
+                idx, rot, sx, sy = struct.unpack_from(
+                    "<HHii", buf, abnk + data_ofs + d_ofs
+                )
+                px, py = struct.unpack_from("<hh", buf, abnk + data_ofs + d_ofs + 12)
+                frames.append(
+                    {
+                        "cell": int(idx),
+                        "dur": int(dur),
+                        "rot": round(rot * (2.0 * math.pi / 65536.0), 6),
+                        "sx": round(sx / 4096.0, 6),
+                        "sy": round(sy / 4096.0, 6),
+                        "px": int(px),
+                        "py": int(py),
+                    }
+                )
+            elif dt == 2:
+                idx, _pad, px, py = struct.unpack_from(
+                    "<HHhh", buf, abnk + data_ofs + d_ofs
+                )
+                frames.append(
+                    {
+                        "cell": int(idx),
+                        "dur": int(dur),
+                        "rot": 0.0,
+                        "sx": 1.0,
+                        "sy": 1.0,
+                        "px": int(px),
+                        "py": int(py),
+                    }
+                )
+            else:
+                raise ValueError(f"Unsupported NANR dataType {dt}")
+        out.append(
+            {
+                "loop_start": int(loop_start),
+                "play_mode": int(play_mode),
+                "data_type": int(dt),
+                "total_dur": int(total_dur),
+                "frames": frames,
+            }
+        )
+    return out
+
+
+def parse_nmcr_all(buf: bytes) -> list[list[dict[str, int]]]:
+    """Parse ALL multi-cells (0..n_mc-1) from NMCR (ordered front-to-back)."""
+    if buf[:4] != b"RCMN" or buf[16:20] != b"KBCM":
+        raise ValueError("Invalid NMCR header")
+    mcbk = 24
+    n_mc, _n_nodes, mc_ofs, node_ofs = struct.unpack_from("<HHII", buf, mcbk)
+    mcs: list[list[dict[str, int]]] = []
+    for m in range(n_mc):
+        cnt, _unk, n_idx = struct.unpack_from("<HHI", buf, mcbk + mc_ofs + m * 8)
+        nodes: list[dict[str, int]] = []
+        for i in range(cnt):
+            anm_idx, nx, ny, flag = struct.unpack_from(
+                "<HhhH", buf, mcbk + node_ofs + n_idx + i * 8
+            )
+            nodes.append(
+                {
+                    "anm_idx": int(anm_idx),
+                    "x": int(nx),
+                    "y": int(ny),
+                    "flag": int(flag),
+                }
+            )
+        mcs.append(nodes)
+    return mcs
+
+
+def parse_nmar(buf: bytes) -> list[dict[str, Any]]:
+    """Parse multi-cell animation sequences from NMAR (RAMN/ABNK)."""
+    if not buf or buf[:4] != b"RAMN":
+        return []
+    abnk = 24
+    n_anms, _n_frames, anm_ofs, frame_ofs, data_ofs = struct.unpack_from(
+        "<HHIII", buf, abnk
+    )
+    seqs: list[dict[str, Any]] = []
+    for a in range(n_anms):
+        nf, loop_start, dt, _at, play_mode, fo = struct.unpack_from(
+            "<HHHHII", buf, abnk + anm_ofs + a * 16
+        )
+        frames: list[dict[str, int]] = []
+        total_dur = 0
+        for f in range(nf):
+            d_ofs, dur = struct.unpack_from("<IH", buf, abnk + frame_ofs + fo + f * 8)
+            mc_idx = struct.unpack_from("<H", buf, abnk + data_ofs + d_ofs)[0]
+            frames.append({"mc": int(mc_idx), "dur": int(dur)})
+            total_dur += int(dur)
+        seqs.append(
+            {
+                "loop_start": int(loop_start),
+                "play_mode": int(play_mode),
+                "data_type": int(dt),
+                "total_dur": int(total_dur),
+                "frames": frames,
+            }
+        )
+    return seqs
+
+
 def index_to_rgba(idx_map: np.ndarray, palette: list[list[int]]) -> np.ndarray:
     """Convert a palette-index array (0 = transparent) to RGBA8 uint8[H, W, 4]."""
     lut = np.zeros((16, 4), dtype=np.uint8)
@@ -559,11 +731,23 @@ def extract_species_view(
     ncer = decompress_lz(narc_files[base + off + 4])
     nanr = decompress_lz(narc_files[base + off + 5])
     nmcr = decompress_lz(narc_files[base + off + 6])
+    nmar = decompress_lz(narc_files[base + off + 7])
+    ncec = decompress_lz(narc_files[base + off + 8])
     palette = decode_nclr(decompress_lz(narc_files[base + 18]))
 
     cells = parse_ncer(ncer)
     anms = parse_nanr_frame0(nanr)
     nodes = parse_nmcr_mc0(nmcr)
+    mcss_anim = {
+        "species": species,
+        "monsno": int(monsno),
+        "view": view,
+        "palette_rgb": palette,
+        "ncec": parse_ncec(ncec) if ncec else None,
+        "nanr": parse_nanr_all(nanr),
+        "nmcr": parse_nmcr_all(nmcr),
+        "nmar": parse_nmar(nmar),
+    }
 
     assembled_idx, atlas_coords, part_id, parts_meta = assemble_frame0(
         atlas_idx, cells, anms, nodes, margin=8
@@ -610,6 +794,9 @@ def extract_species_view(
     }
     (species_dir / f"{view}_manifest.json").write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+    )
+    (species_dir / f"{view}_mcss_anim.json").write_text(
+        json.dumps(mcss_anim, separators=(",", ":")) + "\n", encoding="utf-8"
     )
     return manifest
 

@@ -34,6 +34,7 @@ from scipy.ndimage import (
     distance_transform_edt,
     gaussian_filter,
     label,
+    map_coordinates,
     shift,
     sobel,
     zoom,
@@ -56,6 +57,7 @@ from deshade_and_normal import (
     VIEWS,
     align_3d_to_2d,
     build_normal_atlas,
+    compute_3d_to_2d_transform,
     encode_normal_png,
     masked_gaussian,
     normalize_vectors,
@@ -581,31 +583,50 @@ def align_3d_shadow_to_2d(
     sh3d: np.ndarray,
     ref_mask: np.ndarray,
     valid_2d: np.ndarray,
+    shadow_2d: np.ndarray | None = None,
+    struct_mask: np.ndarray | None = None,
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """Align Workstream B2's 256x256 3D matched shadow map to the 2D sprite tight bounding box."""
+    """Align Workstream B2's 256x256 3D matched shadow map using the exact same guarded transform."""
     H, W = valid_2d.shape
-    ys2, xs2 = np.where(valid_2d)
-    y2_0, y2_1 = int(ys2.min()), int(ys2.max()) + 1
-    x2_0, x2_1 = int(xs2.min()), int(xs2.max()) + 1
-    h2, w2 = y2_1 - y2_0, x2_1 - x2_0
+    sy, sx, ty, tx, _, is_override = compute_3d_to_2d_transform(
+        ref_mask, valid_2d, sh3d=sh3d, shadow_2d=shadow_2d, struct_mask=struct_mask
+    )
 
-    ys3, xs3 = np.where(ref_mask)
-    y3_0, y3_1 = int(ys3.min()), int(ys3.max()) + 1
-    x3_0, x3_1 = int(xs3.min()), int(xs3.max()) + 1
+    if not is_override:
+        ys2, xs2 = np.where(valid_2d)
+        y2_0, y2_1 = int(ys2.min()), int(ys2.max()) + 1
+        x2_0, x2_1 = int(xs2.min()), int(xs2.max()) + 1
+        h2, w2 = y2_1 - y2_0, x2_1 - x2_0
 
-    crop_s = sh3d[y3_0:y3_1, x3_0:x3_1].astype(np.float32)
-    crop_m = ref_mask[y3_0:y3_1, x3_0:x3_1].astype(np.float32)
-    sy = h2 / crop_m.shape[0]
-    sx = w2 / crop_m.shape[1]
+        ys3, xs3 = np.where(ref_mask)
+        y3_0, y3_1 = int(ys3.min()), int(ys3.max()) + 1
+        x3_0, x3_1 = int(xs3.min()), int(xs3.max()) + 1
 
-    m_res = zoom(crop_m, (sy, sx), order=1)[:h2, :w2]
-    s_res = zoom(crop_s * crop_m, (sy, sx), order=1)[:h2, :w2]
-    s_res = np.where(m_res > 0.25, s_res / np.maximum(m_res, 0.25), 1.0)
+        crop_s = sh3d[y3_0:y3_1, x3_0:x3_1].astype(np.float32)
+        crop_m = ref_mask[y3_0:y3_1, x3_0:x3_1].astype(np.float32)
+        zy, zx = h2 / crop_m.shape[0], w2 / crop_m.shape[1]
 
-    aligned_s = np.ones((H, W), dtype=np.float32)
-    aligned_m = np.zeros((H, W), dtype=bool)
-    aligned_s[y2_0:y2_1, x2_0:x2_1] = np.clip(s_res, 0.0, 1.0)
-    aligned_m[y2_0:y2_1, x2_0:x2_1] = m_res > 0.45
+        m_res = zoom(crop_m, (zy, zx), order=1)[:h2, :w2]
+        s_res = zoom(crop_s * crop_m, (zy, zx), order=1)[:h2, :w2]
+        s_res = np.where(m_res > 0.25, s_res / np.maximum(m_res, 0.25), 1.0)
+
+        aligned_s = np.ones((H, W), dtype=np.float32)
+        aligned_m = np.zeros((H, W), dtype=bool)
+        aligned_s[y2_0:y2_1, x2_0:x2_1] = np.clip(s_res, 0.0, 1.0)
+        aligned_m[y2_0:y2_1, x2_0:x2_1] = m_res > 0.45
+        return aligned_s, aligned_m
+
+    cy_vec = (np.arange(H, dtype=np.float32) - ty) / max(sy, 1e-6)
+    cx_vec = (np.arange(W, dtype=np.float32) - tx) / max(sx, 1e-6)
+    gy, gx = np.meshgrid(cy_vec, cx_vec, indexing="ij")
+
+    ref_m_f = ref_mask.astype(np.float32)
+    m_res = map_coordinates(ref_m_f, [gy, gx], order=1, mode="constant", cval=0.0)
+    s_num = map_coordinates(sh3d.astype(np.float32) * ref_m_f, [gy, gx], order=1, mode="constant", cval=0.0)
+    s_res = np.where(m_res > 0.25, s_num / np.maximum(m_res, 0.25), 1.0)
+
+    aligned_s = np.clip(s_res, 0.0, 1.0).astype(np.float32)
+    aligned_m = m_res > 0.45
     return aligned_s, aligned_m
 
 

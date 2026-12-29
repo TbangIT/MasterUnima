@@ -416,8 +416,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div>
       <div class="section-title">Hybrid Weights & V4 Shader</div>
       <div class="slider-row">
-        <div class="slider-head"><span>Matched Light Weight (w_match)</span><span class="val" id="wMatchVal">0.45</span></div>
-        <input id="wMatchSlider" type="range" min="0" max="1" step="0.05" value="0.45" />
+        <div class="slider-head"><span>Matched Light Weight (w_match)</span><span class="val" id="wMatchVal">0.25</span></div>
+        <input id="wMatchSlider" type="range" min="0" max="1" step="0.05" value="0.25" />
       </div>
       <div class="slider-row">
         <div class="slider-head"><span>Solar Light Intensity</span><span class="val" id="brightVal">1.00×</span></div>
@@ -496,7 +496,7 @@ const PRESETS = {
   },
   day: {
     name: "Day (Soft Sun)",
-    az: 48, el: 35, wMatch: 0.45,
+    az: 48, el: 35, wMatch: 0.25,
     bright: 1.00, aoWeight: 0.52,
     light: [1.00, 0.99, 0.96],
     shadow: [0.72, 0.70, 0.78],
@@ -505,7 +505,7 @@ const PRESETS = {
   },
   sunset: {
     name: "Sunset",
-    az: 50, el: 14, wMatch: 0.45,
+    az: 50, el: 14, wMatch: 0.25,
     bright: 1.00, aoWeight: 0.52,
     light: [0.98, 0.82, 0.66],
     shadow: [0.48, 0.42, 0.64],
@@ -514,7 +514,7 @@ const PRESETS = {
   },
   night: {
     name: "Night (Moon)",
-    az: -38, el: 44, wMatch: 0.45,
+    az: -38, el: 44, wMatch: 0.25,
     bright: 1.00, aoWeight: 0.52,
     light: [0.76, 0.82, 0.94],
     shadow: [0.40, 0.44, 0.64],
@@ -538,7 +538,7 @@ const state = {
   layer: "cel",
   az: 48,
   el: 35,
-  wMatch: 0.45,
+  wMatch: 0.25,
   bright: 1.0,
   aoWeight: 0.52,
   zoom: 4,

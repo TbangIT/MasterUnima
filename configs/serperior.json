@@ -2,7 +2,7 @@
   "species": "serperior",
   "display_name": "Serperior",
   "monsno": 497,
-  "dae_rel": "serperior/Pokemon XY/Serperior/Serperior_OpenCollada.DAE",
+  "dae_rel": "serperior/497.glb",
   "img_prefix": "pm0497_00_",
   "include_geos": [
     "Serperior"

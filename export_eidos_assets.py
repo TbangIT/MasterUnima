@@ -134,31 +134,46 @@ def export_species_view(
     asm_nrm_ao = pack_nrm_ao(normal, ao, mat, valid)
 
     # Scatter 1:1 to 256x128 MCSS atlas
-    atlas_h, atlas_w = atlas_idx.shape  # 128, 256
-    atlas_albedo = np.zeros((atlas_h, atlas_w, 4), dtype=np.uint8)
-    atlas_nrm_ao = np.zeros((atlas_h, atlas_w, 4), dtype=np.uint8)
-    atlas_nrm_ao[..., 0] = 128
-    atlas_nrm_ao[..., 1] = 128
-    atlas_nrm_ao[..., 2] = 255
-
-    # Fill opaque atlas pixels: de-shade + 2D-sculpt non-Frame-0 animation cells,
-    # then scatter exact V4 3D-guided Frame-0 pixels onto (ay, ax) without ever overwriting them.
-    manifest = json.loads((ext_dir / f"{view}_manifest.json").read_text(encoding="utf-8"))
-    pal = np.array(manifest["palette_rgb"], dtype=np.uint8)
+    v5_dir = l1_dir / "v5_atlas"
+    v5_alb_p = v5_dir / f"{view}_atlas_albedo_v5.png"
+    v5_nrm_p = v5_dir / f"{view}_atlas_normal_v5.npy"
+    v5_ao_p = v5_dir / f"{view}_atlas_ao_v5.npy"
+    v5_mat_p = v5_dir / f"{view}_atlas_mat_v5.npy"
     opaque_atlas = atlas_idx > 0
     l_cal = [float(x) for x in cal["L_cal"]]
 
-    ay = coords[valid, 0]
-    ax = coords[valid, 1]
-    covered_f0 = np.zeros((atlas_h, atlas_w), dtype=bool)
-    covered_f0[ay, ax] = True
-    uncov = opaque_atlas & ~covered_f0
+    if v5_alb_p.is_file() and v5_nrm_p.is_file() and v5_ao_p.is_file() and v5_mat_p.is_file():
+        atlas_albedo = np.array(Image.open(v5_alb_p).convert("RGBA"), dtype=np.uint8)
+        a_nrm = np.load(v5_nrm_p).astype(np.float32)
+        a_ao = np.load(v5_ao_p).astype(np.float32)
+        a_mat = np.load(v5_mat_p).astype(np.uint8)
+        atlas_nrm_ao = pack_nrm_ao(a_nrm, a_ao, a_mat, opaque_atlas)
+        atlas_h, atlas_w = atlas_idx.shape
+    else:
+        atlas_h, atlas_w = atlas_idx.shape  # 128, 256
+        atlas_albedo = np.zeros((atlas_h, atlas_w, 4), dtype=np.uint8)
+        atlas_nrm_ao = np.zeros((atlas_h, atlas_w, 4), dtype=np.uint8)
+        atlas_nrm_ao[..., 0] = 128
+        atlas_nrm_ao[..., 1] = 128
+        atlas_nrm_ao[..., 2] = 255
 
-    # Scatter exact V4 3D-guided Frame-0 pixels onto (ay, ax) first.
-    atlas_albedo[ay, ax] = asm_albedo[valid]
-    atlas_nrm_ao[ay, ax] = asm_nrm_ao[valid]
+        # Fill opaque atlas pixels: de-shade + 2D-sculpt non-Frame-0 animation cells,
+        # then scatter exact V4 3D-guided Frame-0 pixels onto (ay, ax) without ever overwriting them.
+        manifest = json.loads((ext_dir / f"{view}_manifest.json").read_text(encoding="utf-8"))
+        pal = np.array(manifest["palette_rgb"], dtype=np.uint8)
 
-    if np.any(uncov):
+        ay = coords[valid, 0]
+        ax = coords[valid, 1]
+        covered_f0 = np.zeros((atlas_h, atlas_w), dtype=bool)
+        covered_f0[ay, ax] = True
+        uncov = opaque_atlas & ~covered_f0
+
+        # Scatter exact V4 3D-guided Frame-0 pixels onto (ay, ax) first.
+        atlas_albedo[ay, ax] = asm_albedo[valid]
+        atlas_nrm_ao[ay, ax] = asm_nrm_ao[valid]
+
+    uncov_used = not (v5_alb_p.is_file() and v5_nrm_p.is_file() and v5_ao_p.is_file() and v5_mat_p.is_file())
+    if uncov_used and np.any(uncov):
         deshaded_rgb, mat_lut, shadow_lut = build_palette_luts(pal, cfg)
         atlas_mat = np.zeros((atlas_h, atlas_w), dtype=np.uint8)
         atlas_mat[opaque_atlas] = mat_lut[atlas_idx[opaque_atlas]]

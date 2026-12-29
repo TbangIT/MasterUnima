@@ -29,28 +29,116 @@ from pathlib import Path
 from typing import Dict, List, Tuple
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
-from cel_render_v2 import (
-    ACCENT_V2 as ACCENT_FINAL,
-    ARTIFACT_MEDIA,
-    BG_COLOR,
-    CARD_BG,
-    CARD_BORDER,
-    HEADER_BG,
-    OUT_EXTRACTED,
-    OUT_LIGHTING,
-    OUT_RENDER,
-    SPECIES_META,
-    TEXT_PRIMARY,
-    TEXT_SECONDARY,
-    VIEWS,
-    boost_chroma,
-    despeckle_discrete_mask,
-    fit_image_in_box,
-    load_font,
-    normalize_vec,
-)
+ROOT = Path(__file__).resolve().parents[2]
+OUT_EXTRACTED = ROOT / "out" / "extracted"
+OUT_LIGHTING = ROOT / "out" / "lighting"
+OUT_RENDER = ROOT / "out" / "render"
+ARTIFACT_MEDIA = ROOT / "out" / "media"
+
+SPECIES_META = {
+    "samurott": {"name": "SAMUROTT", "dex": 503},
+    "charizard": {"name": "CHARIZARD", "dex": 6},
+    "serperior": {"name": "SERPERIOR", "dex": 497},
+}
+VIEWS = ["front", "back"]
+
+BG_COLOR = (30, 34, 43)
+CARD_BG = (38, 43, 54)
+CARD_BORDER = (58, 66, 82)
+HEADER_BG = (22, 25, 33)
+TEXT_PRIMARY = (240, 244, 250)
+TEXT_SECONDARY = (165, 176, 196)
+ACCENT_FINAL = (102, 217, 168)
+
+
+def load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    candidates = (
+        [
+            "/usr/share/fonts/rsms-inter-fonts/Inter-Bold.ttf",
+            "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf",
+        ]
+        if bold
+        else [
+            "/usr/share/fonts/rsms-inter-fonts/Inter-Regular.ttf",
+            "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
+        ]
+    )
+    for path in candidates:
+        if Path(path).exists():
+            return ImageFont.truetype(path, size=size)
+    return ImageFont.load_default()
+
+
+def normalize_vec(v: List[float] | np.ndarray) -> np.ndarray:
+    arr = np.asarray(v, dtype=np.float32)
+    return arr / (np.linalg.norm(arr) + 1e-8)
+
+
+def boost_chroma(rgb: np.ndarray, sat: np.ndarray | float) -> np.ndarray:
+    luma = (
+        0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]
+    )[..., None]
+    if isinstance(sat, np.ndarray) and sat.ndim == 2:
+        sat = sat[..., None]
+    return np.clip(luma + (rgb - luma) * sat, 0.0, 1.0)
+
+
+def despeckle_discrete_mask(
+    mask_in: np.ndarray,
+    subparts: np.ndarray,
+    mat_map: np.ndarray,
+) -> np.ndarray:
+    """Remove isolated 1px speckles from a discrete integer mask (rim or flame bounce) per subpart."""
+    mask = mask_in.copy()
+    h, w = mask.shape
+    valid = np.isin(mat_map, (1, 2, 3)) & (subparts > 0)
+    dirs4 = ((-1, 0), (1, 0), (0, -1), (0, 1))
+
+    out = mask.copy()
+    for y in range(h):
+        for x in range(w):
+            if not valid[y, x] or mask[y, x] == 0:
+                continue
+            sp_id = int(subparts[y, x])
+            same_nonzero = 0
+            same_total = 0
+            for dy, dx in dirs4:
+                ny, nx = y + dy, x + dx
+                if (
+                    0 <= ny < h
+                    and 0 <= nx < w
+                    and valid[ny, nx]
+                    and int(subparts[ny, nx]) == sp_id
+                ):
+                    same_total += 1
+                    if mask[ny, nx] > 0:
+                        same_nonzero += 1
+            if same_total >= 2 and same_nonzero == 0:
+                out[y, x] = 0
+    return out
+
+
+def fit_image_in_box(
+    img: Image.Image,
+    box_w: int,
+    box_h: int,
+    nearest: bool = True,
+    scale: int | None = None,
+) -> Image.Image:
+    if scale is not None:
+        tw, th = img.width * scale, img.height * scale
+        if tw > box_w or th > box_h:
+            factor = min(box_w / img.width, box_h / img.height)
+            tw = max(1, int(round(img.width * factor)))
+            th = max(1, int(round(img.height * factor)))
+    else:
+        factor = min(box_w / img.width, box_h / img.height)
+        tw = max(1, int(round(img.width * factor)))
+        th = max(1, int(round(img.height * factor)))
+    resample = Image.Resampling.NEAREST if nearest else Image.Resampling.LANCZOS
+    return img.resize((tw, th), resample=resample)
 
 
 def gentle_pixel_art_cleanup(
@@ -452,7 +540,7 @@ def get_v4_scenarios(l_cal: List[float]) -> List[Dict]:
             "key": "v4_day_w45",
             "l_cal": l_cal_vec,
             "l_dyn": l_day_right,
-            "w_match": 0.45,
+            "w_match": 0.25,
             "light_color": (1.00, 0.99, 0.96),
             "shadow_color": (0.72, 0.70, 0.78),
             "deep_shadow_color": (0.54, 0.52, 0.64),
@@ -466,7 +554,7 @@ def get_v4_scenarios(l_cal: List[float]) -> List[Dict]:
             "key": "v4_sunset_w45",
             "l_cal": l_cal_vec,
             "l_dyn": l_sunset,
-            "w_match": 0.45,
+            "w_match": 0.25,
             "light_color": (0.98, 0.82, 0.66),
             "shadow_color": (0.48, 0.42, 0.64),
             "deep_shadow_color": (0.34, 0.29, 0.50),
@@ -480,7 +568,7 @@ def get_v4_scenarios(l_cal: List[float]) -> List[Dict]:
             "key": "v4_night_w45",
             "l_cal": l_cal_vec,
             "l_dyn": l_night,
-            "w_match": 0.45,
+            "w_match": 0.25,
             "light_color": (0.76, 0.82, 0.94),
             "shadow_color": (0.40, 0.44, 0.64),
             "deep_shadow_color": (0.28, 0.31, 0.48),
@@ -547,9 +635,9 @@ def make_v4_hybrid_sheet(
         ("4. AO Map (Final)", ao_img, 4, (215, 222, 232), (102, 110, 126)),
         # Row 2: Final Relighting Showcase (Matched + Day + Sunset + Night)
         ("5. Final Matched (Calibrated L_cal)", v4_images["v4_matched_soft"], 4, ACCENT_FINAL, (74, 128, 108)),
-        ("6. Final Day (Soft Sun, w_match=0.45)", v4_images["v4_day_w45"], 4, ACCENT_FINAL, (74, 128, 108)),
-        ("7. Final Sunset (w_match=0.45)", v4_images["v4_sunset_w45"], 4, (248, 186, 120), (140, 100, 68)),
-        ("8. Final Night (w_match=0.45)", v4_images["v4_night_w45"], 4, (148, 188, 248), (76, 104, 150)),
+        ("6. Final Day (Soft Sun, w_match=0.25)", v4_images["v4_day_w45"], 4, ACCENT_FINAL, (74, 128, 108)),
+        ("7. Final Sunset (w_match=0.25)", v4_images["v4_sunset_w45"], 4, (248, 186, 120), (140, 100, 68)),
+        ("8. Final Night (w_match=0.25)", v4_images["v4_night_w45"], 4, (148, 188, 248), (76, 104, 150)),
     ]
 
     sheet_w = pad + cols * (cell_w + pad)

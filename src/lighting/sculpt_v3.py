@@ -448,6 +448,8 @@ def _local_smooth_3d_normal(
     area: int,
     ys: np.ndarray,
     xs: np.ndarray,
+    sigma: float = 3.5,
+    min_nz: float = 0.55,
 ) -> np.ndarray:
     """
     Compute a smoothly varying local 3D macro orientation inside pmask (zero bleed from
@@ -469,8 +471,8 @@ def _local_smooth_3d_normal(
         n_local[uncov] = n3d_aligned[idx[0][uncov], idx[1][uncov]]
 
     # Smooth strictly inside pmask so macro 3D tilt varies smoothly across curved/merged bodies
-    n_sm = masked_gaussian(n_local, pmask, sigma=3.5)[ys, xs]
-    n_sm[:, 2] = np.maximum(n_sm[:, 2], 0.55)
+    n_sm = masked_gaussian(n_local, pmask, sigma=sigma)[ys, xs]
+    n_sm[:, 2] = np.maximum(n_sm[:, 2], min_nz)
     return normalize_vectors(n_sm)
 
 
@@ -514,15 +516,23 @@ def compute_subpart_anatomical_normal_v3(
 
     if shape_type == "HARD_ARMOR":
         rad = min(max(max_edt * 1.15, 2.2), 7.5)
-        dn = compute_edt_bevel_normals(pmask, z_bias=0.48, max_radius=rad, power=0.72, smooth_sigma=0.55)
-        if info["bbox_fill"] >= 0.50:
-            nx_cam = 0.36 * (s_norm * ux + t_norm * vx)
-            ny_cam = -0.36 * (s_norm * uy + t_norm * vy)
-            nz_cam = np.sqrt(np.clip(1.0 - nx_cam**2 - ny_cam**2, 0.16, 1.0))
-            n_cam = np.stack([nx_cam, ny_cam, nz_cam], axis=-1)
-            return normalize_vectors(0.68 * dn[ys, xs] + 0.18 * n_cam + 0.14 * local_n3d)
-        # Curved/merged armor strip: rely on crisp beveled EDT + local 3D tilt (no straight PCA)
-        return normalize_vectors(0.82 * dn[ys, xs] + 0.18 * local_n3d)
+        dn = compute_edt_bevel_normals(pmask, z_bias=0.45, max_radius=rad, power=0.68, smooth_sigma=0.55)[ys, xs]
+        n3d_sharp = _local_smooth_3d_normal(
+            pmask, n3d_aligned, mask_3d, area, ys, xs, sigma=1.8, min_nz=0.35
+        )
+        if organic_island is not None and int(organic_island.sum()) > area:
+            n_macro = compute_edt_bevel_normals(
+                organic_island, z_bias=0.42, max_radius=12.0, power=0.62, smooth_sigma=1.2
+            )[ys, xs]
+        else:
+            n_macro = dn
+        ov_frac = float((pmask & mask_3d).sum()) / max(area, 1)
+        if ov_frac >= 0.35:
+            out_n = normalize_vectors(0.42 * n3d_sharp + 0.33 * n_macro + 0.25 * dn)
+        else:
+            out_n = normalize_vectors(0.55 * n_macro + 0.30 * dn + 0.15 * n3d_sharp)
+        out_n[:, 2] = np.maximum(out_n[:, 2], 0.30)
+        return normalize_vectors(out_n)
 
     if shape_type in ("WING_MEMBRANE_FRONT_L", "WING_MEMBRANE_FRONT_R", "WING_MEMBRANE_BACK"):
         if shape_type == "WING_MEMBRANE_FRONT_L":
@@ -695,32 +705,36 @@ def compute_seamless_contact_ao_v3(
             & (mat_map != MAT_EMISSIVE)
         )
         fg_edge = fg_mask & near_outline
-        if not fg_edge.any():
+        d1_direct = binary_dilation(fg_mask, iterations=1) & bg_mask & (~near_outline)
+        if not fg_edge.any() and not d1_direct.any():
             continue
 
-        d1 = binary_dilation(fg_edge, iterations=1) & bg_mask & near_outline
-        d2 = binary_dilation(fg_edge, iterations=2) & bg_mask & near_outline_3
-        sh1 = (
-            shift(fg_edge.astype(np.float32), shift=(cast_dy * 1.2, cast_dx * 1.2), order=1, mode="constant", cval=0.0)
-            > 0.35
-        ) & bg_mask
-        sh2 = (
-            shift(fg_edge.astype(np.float32), shift=(cast_dy * 2.4, cast_dx * 2.4), order=1, mode="constant", cval=0.0)
-            > 0.35
-        ) & bg_mask
-        sh3 = (
-            shift(fg_edge.astype(np.float32), shift=(cast_dy * 3.5, cast_dx * 3.5), order=1, mode="constant", cval=0.0)
-            > 0.35
-        ) & bg_mask
-
-        occ_local = (
-            0.28 * d1.astype(np.float32)
-            + 0.14 * d2.astype(np.float32)
-            + 0.28 * sh1.astype(np.float32)
-            + 0.20 * sh2.astype(np.float32)
-            + 0.12 * sh3.astype(np.float32)
-        )
-        occ_z[bg_mask] = np.maximum(occ_z[bg_mask], np.clip(occ_local[bg_mask], 0.0, 0.85))
+        if fg_edge.any():
+            d1 = binary_dilation(fg_edge, iterations=1) & bg_mask & near_outline
+            d2 = binary_dilation(fg_edge, iterations=2) & bg_mask & near_outline_3
+            sh1 = (
+                shift(fg_edge.astype(np.float32), shift=(cast_dy * 1.2, cast_dx * 1.2), order=1, mode="constant", cval=0.0)
+                > 0.35
+            ) & bg_mask
+            sh2 = (
+                shift(fg_edge.astype(np.float32), shift=(cast_dy * 2.4, cast_dx * 2.4), order=1, mode="constant", cval=0.0)
+                > 0.35
+            ) & bg_mask
+            sh3 = (
+                shift(fg_edge.astype(np.float32), shift=(cast_dy * 3.5, cast_dx * 3.5), order=1, mode="constant", cval=0.0)
+                > 0.35
+            ) & bg_mask
+            occ_local = (
+                0.38 * d1.astype(np.float32)
+                + 0.20 * d2.astype(np.float32)
+                + 0.32 * sh1.astype(np.float32)
+                + 0.22 * sh2.astype(np.float32)
+                + 0.12 * sh3.astype(np.float32)
+                + 0.24 * d1_direct.astype(np.float32)
+            )
+        else:
+            occ_local = 0.24 * d1_direct.astype(np.float32)
+        occ_z[bg_mask] = np.maximum(occ_z[bg_mask], np.clip(occ_local[bg_mask], 0.0, 0.92))
 
     # 2. Concave deep-shadow cue from BW shadow_map.npy
     struct = (mat_map == MAT_ORGANIC) | (mat_map == MAT_HARD_ARMOR) | (mat_map == MAT_CLAW)
@@ -730,6 +744,19 @@ def compute_seamless_contact_ao_v3(
     deep_sh = np.clip((-s_sm - 0.18) / 0.65, 0.0, 1.0) * struct.astype(np.float32)
     occ_bw = deep_sh * (0.45 + 0.55 * crease_prox)
 
+    # 2b. Internal-crease cavity AO (strictly excludes outer silhouette borders)
+    outer_sil = binary_dilation(~valid, iterations=2)
+    internal_out = out_mask & (~outer_sil)
+    occ_crease = np.zeros((H, W), dtype=np.float32)
+    if internal_out.any():
+        dist_int = distance_transform_edt(~internal_out).astype(np.float32)
+        int_prox = np.clip(1.0 - dist_int / 2.4, 0.0, 1.0)
+        mat_cav = np.zeros((H, W), dtype=np.float32)
+        mat_cav[mat_map == MAT_HARD_ARMOR] = 0.20
+        mat_cav[(mat_map == MAT_ORGANIC) | (mat_map == MAT_CLAW)] = 0.10
+        lit_atten = 1.0 - 0.65 * np.clip((s_sm - 0.10) / 0.40, 0.0, 1.0)
+        occ_crease = (mat_cav * int_prox * lit_atten).astype(np.float32)
+
     # 3. B2 aligned 3D cast-shadow cue
     occ_3d = np.where(
         mask3d_aligned & valid,
@@ -737,7 +764,7 @@ def compute_seamless_contact_ao_v3(
         0.0,
     ).astype(np.float32)
 
-    occ_total = np.clip(0.52 * occ_z + 0.36 * occ_bw + 0.24 * occ_3d, 0.0, 0.65)
+    occ_total = np.clip(0.64 * occ_z + 0.42 * occ_bw + 0.30 * occ_3d + occ_crease, 0.0, 0.65)
     ao = (1.0 - occ_total).astype(np.float32)
 
     # Smooth AO strictly inside each merged subpart_id
@@ -840,10 +867,15 @@ def process_view_v3(
         mask3d_sh = multiview_3d["mask_sh"]
         iou_3d = float(multiview_3d.get("iou_3d", 0.0))
     else:
+        struct_align = (mat_map == MAT_ORGANIC) | (mat_map == MAT_HARD_ARMOR) | (mat_map == MAT_CLAW)
         n3d_aligned, _, mask_3d_aligned, _, iou_3d = align_3d_to_2d(
-            ref_normal, ref_depth, ref_mask, ref_part_mat, valid
+            ref_normal, ref_depth, ref_mask, ref_part_mat, valid,
+            sh3d=sh3d_matched, shadow_2d=shadow_map, struct_mask=struct_align,
         )
-        sh3d_aligned, mask3d_sh = align_3d_shadow_to_2d(sh3d_matched, ref_mask, valid)
+        sh3d_aligned, mask3d_sh = align_3d_shadow_to_2d(
+            sh3d_matched, ref_mask, valid,
+            shadow_2d=shadow_map, struct_mask=struct_align,
+        )
 
     # Step C Anti-Infection Confidence Gate: measure real 3D cast-shadow correlation vs 2D shadow_map
     # and gate occ_3d continuously by conf_3d = clip(r_3d_sh / 0.20, 0, 1) so divergent 3D never infects AO.
@@ -895,6 +927,24 @@ def process_view_v3(
     organic_volume = org_m | bridge_v | bridge_h
     org_lbl, _ = label(organic_volume, structure=CONN4)
 
+    arm_m = mat_map == MAT_HARD_ARMOR
+    bridge_v_a = np.zeros((H, W), dtype=bool)
+    bridge_h_a = np.zeros((H, W), dtype=bool)
+    bridge_v_a[1:-1, :] = (
+        in_out[1:-1, :]
+        & arm_m[:-2, :]
+        & arm_m[2:, :]
+        & (part_id[:-2, :] == part_id[2:, :])
+    )
+    bridge_h_a[:, 1:-1] = (
+        in_out[:, 1:-1]
+        & arm_m[:, :-2]
+        & arm_m[:, 2:]
+        & (part_id[:, :-2] == part_id[:, 2:])
+    )
+    armor_volume = arm_m | bridge_v_a | bridge_h_a
+    armor_lbl, _ = label(armor_volume, structure=CONN4)
+
     for sid, info in subpart_meta.items():
         pmask = subpart_id == sid
         stype = classify_subpart_shape_v3(info, species, view, sprite_cx, sprite_cy)
@@ -906,6 +956,11 @@ def process_view_v3(
             oid = int(org_lbl[ys_p[0], xs_p[0]])
             if oid > 0:
                 org_isl = org_lbl == oid
+        elif info["mat_id"] == MAT_HARD_ARMOR and stype == "HARD_ARMOR":
+            ys_p, xs_p = np.where(pmask)
+            aid = int(armor_lbl[ys_p[0], xs_p[0]])
+            if aid > 0:
+                org_isl = armor_lbl == aid
         n_anat[pmask] = compute_subpart_anatomical_normal_v3(
             pmask, info, stype, n3d_aligned, mask_3d_aligned, organic_island=org_isl
         )

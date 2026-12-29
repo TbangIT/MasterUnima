@@ -2,7 +2,7 @@
   "species": "samurott",
   "display_name": "Samurott",
   "monsno": 503,
-  "dae_rel": "samurott/Pokemon XY/Samurott/Samurott_OpenCollada.DAE",
+  "dae_rel": "samurott/503.glb",
   "img_prefix": "pm0503_00_",
   "include_geos": [
     "Samurott",

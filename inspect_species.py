@@ -13,6 +13,8 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import colorsys
+import json
 import math
 import sys
 import xml.etree.ElementTree as ET
@@ -31,7 +33,7 @@ import analyze_3d_models as m3d
 import auto_pose as apose
 import deshade_and_normal as dn
 import extract_bw_sprites as ext
-from paths import OUT_EXTRACTED, OUT_MODEL3D, RAW_3DS_DIR, resolve_narc
+from paths import CONFIGS_DIR, OUT_EXTRACTED, OUT_MODEL3D, RAW_3DS_DIR, resolve_narc
 from pose_dae import _node_local_matrix
 
 
@@ -128,6 +130,165 @@ def save_pose_check(species: str, front_3d_png: Path, back_3d_png: Path) -> Path
     return out_p
 
 
+def _detect_ncec_eye_indices(species: str) -> set[int]:
+    """Find NCLR palette indices whose pixels change between NCEC open and closed eye rects."""
+    eye_idxs: set[int] = set()
+    ext_dir = OUT_EXTRACTED / species
+    for view in ("front", "back"):
+        anim_p = ext_dir / f"{view}_mcss_anim.json"
+        idx_p = ext_dir / f"{view}_atlas_idx.npy"
+        if not anim_p.is_file() or not idx_p.is_file():
+            continue
+        anim = json.loads(anim_p.read_text(encoding="utf-8"))
+        atlas_idx = np.load(idx_p)
+        ah, aw = atlas_idx.shape
+        seen: set[tuple[int, int, int, int]] = set()
+        for cell in anim.get("ncec", {}).get("cells", []):
+            eye = cell.get("eye")
+            if not eye or eye.get("w", 0) <= 0 or eye.get("h", 0) <= 0:
+                continue
+            es, et, ew, eh = int(eye["s"]), int(eye["t"]), int(eye["w"]), int(eye["h"])
+            key = (es, et, ew, eh)
+            if key in seen or et + 2 * eh > ah or es + ew > aw:
+                continue
+            seen.add(key)
+            op = atlas_idx[et : et + eh, es : es + ew]
+            cl = atlas_idx[et + eh : et + 2 * eh, es : es + ew]
+            delta = (op != cl) & (op > 0)
+            for idx_v in np.unique(op[delta]):
+                if int(idx_v) > 0:
+                    eye_idxs.add(int(idx_v))
+    return eye_idxs
+
+
+def _analyze_palette(
+    pal: list[list[int]],
+    idx_maps: dict[str, np.ndarray],
+    valid_maps: dict[str, np.ndarray],
+    eye_idxs: set[int],
+) -> list[dict]:
+    bg_dil_f = binary_dilation(~valid_maps["front"])
+    rows: list[dict] = []
+    for i in range(1, 16):
+        cf = int((idx_maps["front"] == i).sum())
+        cb = int((idx_maps["back"] == i).sum())
+        if cf == 0 and cb == 0:
+            continue
+        r, g, b = pal[i][0], pal[i][1], pal[i][2]
+        bg_pct = 100.0 * float(((idx_maps["front"] == i) & bg_dil_f).sum()) / max(cf, 1)
+        luma = 0.299 * r + 0.587 * g + 0.114 * b
+        h, s, _ = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+        hue_deg = h * 360.0
+        tags: list[str] = []
+        if bg_pct >= 35.0 or luma < 45.0:
+            tags.append("OUTLINE?")
+        elif luma < 75.0:
+            tags.append("CREASE?")
+        if i in eye_idxs:
+            tags.append("EYE?")
+        if luma >= 155.0 and s >= 0.55 and i not in eye_idxs and "OUTLINE?" not in tags:
+            tags.append("EMISSIVE?")
+        rows.append({
+            "idx": i, "rgb": [r, g, b], "front": cf, "back": cb,
+            "bg_pct": bg_pct, "luma": luma, "hue": hue_deg, "sat": s,
+            "tags": tags, "ramp": -1,
+        })
+
+    # Group interior non-outline colors into HSV hue ramps (hue diff <= 28°, sat diff <= 0.35)
+    ramps: list[dict] = []
+    for row in sorted(rows, key=lambda x: -x["luma"]):
+        if "OUTLINE?" in row["tags"] or "CREASE?" in row["tags"] or row["sat"] < 0.16:
+            continue
+        placed = False
+        for ri, rp in enumerate(ramps):
+            dh = abs(row["hue"] - rp["hue"])
+            dh = min(dh, 360.0 - dh)
+            if dh <= 28.0 and abs(row["sat"] - rp["sat"]) <= 0.35:
+                row["ramp"] = ri
+                rp["members"].append(row)
+                placed = True
+                break
+        if not placed:
+            row["ramp"] = len(ramps)
+            ramps.append({"hue": row["hue"], "sat": row["sat"], "members": [row]})
+    return rows
+
+
+def _write_draft_config(
+    species: str,
+    monsno: int,
+    female: bool,
+    dae_rel: str | None,
+    keep_geos: list[str],
+    pal_rows: list[dict],
+    cam_f: dict,
+    cam_b: dict,
+    force: bool = False,
+) -> Path:
+    cfg_p = CONFIGS_DIR / f"{species}.json"
+    if cfg_p.is_file() and not force:
+        print(f"  [INIT-CONFIG] skipped (already exists: {cfg_p.name}; pass --force to overwrite)")
+        return cfg_p
+
+    # Determine brightest member per ramp for lit:<idx> mapping
+    ramp_lit: dict[int, int] = {}
+    for row in pal_rows:
+        rp = row["ramp"]
+        if rp >= 0 and (rp not in ramp_lit or row["luma"] > next(r["luma"] for r in pal_rows if r["idx"] == ramp_lit[rp])):
+            ramp_lit[rp] = row["idx"]
+
+    entries: dict[str, dict] = {}
+    emissive_idxs: list[int] = []
+    for row in pal_rows:
+        idx_s = str(row["idx"])
+        tags = row["tags"]
+        if "OUTLINE?" in tags:
+            entries[idx_s] = {"mat": 6, "shadow": -0.70 if row["luma"] >= 45.0 else 0.0, "base_rgb": "palette"}
+        elif "CREASE?" in tags:
+            entries[idx_s] = {"mat": 6, "shadow": -0.70, "base_rgb": "palette"}
+        elif "EYE?" in tags:
+            entries[idx_s] = {"mat": 4, "shadow": 0.0, "base_rgb": "palette"}
+        elif "EMISSIVE?" in tags:
+            entries[idx_s] = {"mat": 5, "shadow": 0.0, "base_rgb": "palette"}
+            emissive_idxs.append(row["idx"])
+        else:
+            rp = row["ramp"]
+            lit_idx = ramp_lit.get(rp, row["idx"]) if rp >= 0 else row["idx"]
+            if lit_idx != row["idx"]:
+                lit_luma = next(r["luma"] for r in pal_rows if r["idx"] == lit_idx)
+                sh = round(max(-0.85, min(0.85, (row["luma"] - lit_luma) / 70.0)), 2)
+                entries[idx_s] = {"mat": 1, "shadow": sh, "base_rgb": f"lit:{lit_idx}"}
+            else:
+                entries[idx_s] = {"mat": 1, "shadow": 0.45, "base_rgb": "palette"}
+
+    cfg: dict = {
+        "species": species,
+        "display_name": species.replace("_f", " (F)").title(),
+        "monsno": int(monsno),
+        "female": bool(female),
+        "dae_rel": dae_rel or f"{species}/{monsno}.glb",
+        "include_geos": keep_geos,
+        "camera_mode": "auto",
+        "pose_mode": "auto",
+        "camera_front": {"azimuth_deg": float(cam_f.get("az", 28.0)), "elevation_deg": float(cam_f.get("el", 12.0))},
+        "camera_back": {"azimuth_deg": float(cam_b.get("az", -146.0)), "elevation_deg": float(cam_b.get("el", 14.0))},
+        "deshade": {"mode": "declarative", "entries": entries},
+    }
+    if emissive_idxs:
+        cfg["emissive_zones"] = [
+            {
+                "name": "auto_emissive_draft",
+                "mode": "palette",
+                "palette_indices": emissive_idxs,
+                "bloom_radius": 4,
+                "bloom_strength": 0.38,
+            }
+        ]
+    cfg_p.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+    print(f"  [INIT-CONFIG] wrote draft -> {cfg_p} ({len(entries)} entries, emissive={emissive_idxs})")
+    return cfg_p
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Compact zero-bloat Pokémon species inspector.")
     ap.add_argument("--species", required=True, help="Lowercase species name (e.g. serperior)")
@@ -141,6 +302,8 @@ def main() -> int:
     )
     ap.add_argument("--narc", type=str, default=None, help="Optional path to BW NARC a/0/0/4")
     ap.add_argument("--female", action="store_true", help="Extract female gender variant slots (+1/+3, +10/+12)")
+    ap.add_argument("--init-config", action="store_true", help="Write draft configs/<species>.json from detected ramps/eyes/emissives")
+    ap.add_argument("--force", action="store_true", help="Overwrite existing config when used with --init-config")
     args = ap.parse_args()
 
     species = args.species.lower()
@@ -165,17 +328,15 @@ def main() -> int:
         valid_maps[view] = valid
         pal = m["palette_rgb"]
 
-    print("\n--- NCLR 16-Color Palette Table ---")
-    bg_dil_f = binary_dilation(~valid_maps["front"])
-    for i in range(1, 16):
-        cf = int((idx_maps["front"] == i).sum())
-        cb = int((idx_maps["back"] == i).sum())
-        if cf == 0 and cb == 0:
-            continue
-        bg_pct = 100.0 * float(((idx_maps["front"] == i) & bg_dil_f).sum()) / max(cf, 1)
-        luma = 0.299 * pal[i][0] + 0.587 * pal[i][1] + 0.114 * pal[i][2]
-        hint = "OUTLINE?" if (bg_pct >= 35.0 or luma < 45) else "INTERIOR"
-        print(f"  idx {i:2d}: rgb={pal[i]!s:15s} front={cf:4d} back={cb:4d} bg_touch={bg_pct:4.0f}%  {hint}")
+    eye_idxs = _detect_ncec_eye_indices(species)
+    pal_rows = _analyze_palette(pal, idx_maps, valid_maps, eye_idxs)
+    print("\n--- NCLR 16-Color Palette Table (Grouped Ramps + Eye/Emissive Hints) ---")
+    for row in pal_rows:
+        tag_str = " ".join(row["tags"]) if row["tags"] else (f"RAMP#{row['ramp']}" if row["ramp"] >= 0 else "NEUTRAL")
+        print(
+            f"  idx {row['idx']:2d}: rgb={row['rgb']!s:15s} front={row['front']:4d} back={row['back']:4d} "
+            f"bg={row['bg_pct']:3.0f}% L={row['luma']:5.1f}  [{tag_str}]"
+        )
 
     if args.zip:
         dae_path = extract_base_dae_from_zip(args.zip, species)
@@ -242,6 +403,18 @@ def main() -> int:
         f"POSE_MISMATCH={'YES (Step B Hybrid auto-triggered)' if mismatch else 'NO (Step A+ sufficient)'}"
     )
     print(f"  [VISUAL] {pose_png}")
+    if args.init_config:
+        _write_draft_config(
+            species=species,
+            monsno=args.monsno,
+            female=args.female,
+            dae_rel=str(rel_dae),
+            keep_geos=sorted(keep_geos) if keep_geos else [],
+            pal_rows=pal_rows,
+            cam_f=sw_f,
+            cam_b=sw_b,
+            force=args.force,
+        )
     if mismatch and joint_lines:
         print("\n--- Rigged Key Joints (World Bind Pose) ---")
         for ln in joint_lines[:24]:

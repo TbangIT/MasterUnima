@@ -1,6 +1,8 @@
 # Generated pipeline outputs and heavy artifacts
 out/
 demo/interactive_relight_demo.html
+demo/pilot_animated.html
+demo/pilot_data.js
 demo/*.7z
 
 # Python & OS clutter

@@ -35,12 +35,14 @@ for sub in ("src", "src/extractor", "src/model3d", "src/lighting", "src/render")
     sys.path.insert(0, str(ROOT / sub))
 
 import analyze_3d_models as m3d
+import atlas_cells
 import auto_pose as apose
 import build_interactive_demo as demo
-import cel_render_v2 as cr2
 import cel_render_v4_hybrid as cr4
 import deshade_and_normal as dn
+import emissive_zones
 import extract_bw_sprites as ext
+import load_glb
 import preserve_micro_details as pmd
 import render_3d_shadows_v2 as sh3d
 import sculpt_v2
@@ -87,7 +89,14 @@ def run_stage_3d(cfg: dict[str, Any], audit_mesh: bool) -> dict[str, Any]:
     sp_out.mkdir(parents=True, exist_ok=True)
     dae_path = RAW_3DS_DIR / cfg["dae_rel"]
     if not dae_path.is_file():
-        raise FileNotFoundError(f"Missing DAE: {dae_path}")
+        if dae_path.suffix.lower() == ".glb":
+            dae_path.parent.mkdir(parents=True, exist_ok=True)
+            load_glb.download_pokemon_3d_glb(
+                int(cfg["monsno"]), dae_path, female=bool(cfg.get("female", False))
+            )
+            print(f"  [2/dl      {species}] downloaded {dae_path}")
+        else:
+            raise FileNotFoundError(f"Missing DAE: {dae_path}")
 
     inc = set(cfg["include_geos"]) if cfg.get("include_geos") else None
     pose_mode = cfg.get("pose_mode", "auto")
@@ -250,10 +259,17 @@ def _build_multiview_bank_3d(
     valid = atlas_coords[..., 0] >= 0
     subpart_id, subpart_meta, _ = sculpt_v3.segment_seamless_subparts_v3(part_id, mat_map, albedo_deshaded[..., :3], valid)
 
+    struct_align = (mat_map == dn.MAT_ORGANIC) | (mat_map == dn.MAT_HARD_ARMOR) | (mat_map == dn.MAT_CLAW)
     aligned = {}
     for name, b in bundles.items():
-        n3d_a, _, m3d_a, _, iou = dn.align_3d_to_2d(b["nrm_ref"], b["dep_ref"], b["mask_ref"], b["pmat_ref"], valid)
-        sh3d_a, m3d_sh = sculpt_v2.align_3d_shadow_to_2d(b["sh3d_matched"], b["mask_ref"], valid)
+        n3d_a, _, m3d_a, _, iou = dn.align_3d_to_2d(
+            b["nrm_ref"], b["dep_ref"], b["mask_ref"], b["pmat_ref"], valid,
+            sh3d=b["sh3d_matched"], shadow_2d=shadow_map, struct_mask=struct_align,
+        )
+        sh3d_a, m3d_sh = sculpt_v2.align_3d_shadow_to_2d(
+            b["sh3d_matched"], b["mask_ref"], valid,
+            shadow_2d=shadow_map, struct_mask=struct_align,
+        )
         aligned[name] = {"n3d": n3d_a, "mask": m3d_a, "sh3d": sh3d_a, "mask_sh": m3d_sh, "iou": iou}
 
     fused_n3d = aligned["main"]["n3d"].copy()
@@ -368,28 +384,83 @@ def run_stage_lighting(cfg: dict[str, Any]) -> None:
             f"MV={rep['multiview_subparts']}"
         )
         pmd.process_view(species, view)
+        arep = atlas_cells.process_full_atlas(species, view, cfg)
+        erep = emissive_zones.process_emissive_zones(species, view, cfg)
+        print(
+            f"  [4b/atlas  {species}/{view}] cov={arep['coverage_pct']:.1f}% | "
+            f"border(F0 A={arep['border_f0_case_a_lit_selout_px']},B={arep['border_f0_case_b_shadow_lifted_px']} "
+            f"atlas A={arep['border_atlas_case_a_lit_selout_px']},B={arep['border_atlas_case_b_shadow_lifted_px']}) | "
+            f"eyes={arep['ncec_eye_rects']} delta={arep['ncec_eye_delta_px']} prom={arep['ncec_eye_promoted_px']} "
+            f"copied={arep['ncec_eye_identical_copied_px']} | cells={arep['ncec_body_cells_processed']} | "
+            f"emissive(bright={erep['emissive_bright_px']},soft={erep['emissive_soft_px']},r={erep['bloom_radius']})"
+        )
 
     strip_p = build_debug_audit_strip(species)
     print(f"  [4/audit   {species}] compact strip -> {strip_p}")
 
 
+def _assemble_f0_vis(ext_dir: Path, v5_dir: Path, view: str) -> tuple[Image.Image, Image.Image, Image.Image]:
+    """Assemble F0 Normal V5, AO V5, and Micro-Detail+Emissive overlays from v5_atlas."""
+    coords = np.load(ext_dir / f"{view}_atlas_coords.npy")
+    valid = coords[..., 0] >= 0
+    H, W = valid.shape
+    ys, xs = coords[valid, 0], coords[valid, 1]
+
+    nrm_at = np.load(v5_dir / f"{view}_atlas_normal_v5.npy").astype(np.float32)
+    ao_at = np.load(v5_dir / f"{view}_atlas_ao_v5.npy").astype(np.float32)
+    alb_at = np.array(Image.open(v5_dir / f"{view}_atlas_albedo_v5.png").convert("RGBA"), dtype=np.uint8)
+    em_p = v5_dir / f"{view}_atlas_emissive_v5.png"
+    em_at = np.array(Image.open(em_p).convert("RGBA"), dtype=np.uint8) if em_p.is_file() else np.zeros_like(alb_at)
+
+    nrm_img = np.zeros((H, W, 4), dtype=np.uint8)
+    nrm_img[valid, :3] = np.clip(np.round((nrm_at[ys, xs] * 0.5 + 0.5) * 255.0), 0, 255).astype(np.uint8)
+    nrm_img[valid, 3] = 255
+
+    ao_img = np.zeros((H, W, 4), dtype=np.uint8)
+    av = np.clip(np.round(ao_at[ys, xs] * 255.0), 0, 255).astype(np.uint8)
+    ao_img[valid, 0] = av; ao_img[valid, 1] = av; ao_img[valid, 2] = av; ao_img[valid, 3] = 255
+
+    md_img = np.zeros((H, W, 4), dtype=np.uint8)
+    md_img[valid] = alb_at[ys, xs]
+    em_f0 = np.zeros((H, W, 4), dtype=np.uint8)
+    em_f0[valid] = em_at[ys, xs]
+    em_m = em_f0[..., 3] > 0
+    if em_m.any():
+        md_img[em_m, 0] = np.clip(md_img[em_m, 0].astype(np.int32) * 0.45 + 255 * 0.55, 0, 255).astype(np.uint8)
+        md_img[em_m, 1] = np.clip(md_img[em_m, 1].astype(np.int32) * 0.45 + 160 * 0.55, 0, 255).astype(np.uint8)
+        md_img[em_m, 2] = np.clip(md_img[em_m, 2].astype(np.int32) * 0.45 + 40 * 0.55, 0, 255).astype(np.uint8)
+    return (
+        Image.fromarray(nrm_img, "RGBA"),
+        Image.fromarray(ao_img, "RGBA"),
+        Image.fromarray(md_img, "RGBA"),
+    )
+
+
 def build_debug_audit_strip(species: str) -> Path:
-    """Single compact 2x4 image: Front/Back x (Vanilla, De-Shaded, Shadow, Micro-Detail)."""
+    """Single compact 2x6 image (960x352): Front/Back x (Vanilla, De-Shaded, Shadow, Normal V5, AO V5, Micro-Det+Emissive)."""
     ext_dir = OUT_EXTRACTED / species
     l1_dir = OUT_LIGHTING / species
     v4d_dir = l1_dir / "v4_detail"
+    v5_dir = l1_dir / "v5_atlas"
     cw, ch = 160, 176
-    canvas = Image.new("RGB", (cw * 4, ch * 2), (24, 28, 36))
+    canvas = Image.new("RGB", (cw * 6, ch * 2), (24, 28, 36))
     draw = ImageDraw.Draw(canvas)
     for r, view in enumerate(("front", "back")):
+        if (v5_dir / f"{view}_atlas_normal_v5.npy").is_file():
+            nrm_im, ao_im, md_im = _assemble_f0_vis(ext_dir, v5_dir, view)
+        else:
+            nrm_im = Image.open(v4d_dir / f"{view}_normal_v4.png").convert("RGBA")
+            ao_im = Image.open(OUT_LIGHTING / species / "v3" / f"{view}_ao_v3.png").convert("RGBA")
+            md_im = Image.open(v4d_dir / f"{view}_micro_detail_vis.png").convert("RGBA")
         items = [
-            (f"{view} vanilla", ext_dir / f"{view}_assembled.png"),
-            (f"{view} deshaded", l1_dir / f"{view}_albedo_deshaded.png"),
-            (f"{view} shadow", l1_dir / f"{view}_shadow_map.png"),
-            (f"{view} micro-det", v4d_dir / f"{view}_micro_detail_vis.png"),
+            (f"{view} vanilla", Image.open(ext_dir / f"{view}_assembled.png").convert("RGBA")),
+            (f"{view} deshaded", Image.open(l1_dir / f"{view}_albedo_deshaded.png").convert("RGBA")),
+            (f"{view} shadow", Image.open(l1_dir / f"{view}_shadow_map.png").convert("RGBA")),
+            (f"{view} normal V5", nrm_im),
+            (f"{view} AO V5", ao_im),
+            (f"{view} det+emiss", md_im),
         ]
-        for c, (lbl, path) in enumerate(items):
-            im = Image.open(path).convert("RGBA")
+        for c, (lbl, im) in enumerate(items):
             scale = min((cw - 12) / max(im.width, 1), (ch - 28) / max(im.height, 1))
             s = max(1, int(scale))
             res = im.resize((im.width * s, im.height * s), Image.Resampling.NEAREST)
@@ -404,7 +475,7 @@ def build_debug_audit_strip(species: str) -> Path:
 
 def run_stage_render(cfg: dict[str, Any]) -> None:
     species = cfg["species"]
-    cr2.SPECIES_META[species] = {
+    cr4.SPECIES_META[species] = {
         "name": cfg.get("display_name", species).upper(),
         "dex": int(cfg["monsno"]),
     }
@@ -490,7 +561,21 @@ def verify_gates(species: str, check_html: bool) -> None:
         opaque_atlas = atlas_idx > 0
         cov = float((np.any(atlas_n4[..., :3] > 0, axis=-1) & opaque_atlas).sum()) / float(opaque_atlas.sum())
         assert cov == 1.0, f"{species}/{view}: atlas_cov={cov}"
-        print(f"  [GATE PASS {species}/{view}] IoU={iou:.4f} Nz>={nz_min:.3f} AO=[{ao_min:.2f},{ao_max:.2f}] splits=0 seams=0 atlas=100%")
+
+        v5_dir = OUT_LIGHTING / species / "v5_atlas"
+        arep_p = v5_dir / f"{view}_atlas_report.json"
+        erep_p = v5_dir / f"{view}_emissive_report.json"
+        arep = json.loads(arep_p.read_text(encoding="utf-8")) if arep_p.is_file() else {}
+        erep = json.loads(erep_p.read_text(encoding="utf-8")) if erep_p.is_file() else {}
+        ao_f0 = ao4[valid]
+        print(
+            f"  [GATE PASS {species}/{view}] static={iou:.4f} IoU_3d={cal.get('iou_3d_2d', 0.0):.3f} "
+            f"conf={cal.get('step_c_conf_3d', 0.0):.2f} r_raw={cal['metrics']['v3_pearson_r_raw_vs_L_cal']:.3f} | "
+            f"AO={float(ao_f0.mean()):.3f}(p10={float(np.percentile(ao_f0, 10)):.3f},std={float(ao_f0.std()):.3f}) | "
+            f"border=A{arep.get('border_f0_case_a_lit_selout_px', 0)}/B{arep.get('border_f0_case_b_shadow_lifted_px', 0)} "
+            f"em={erep.get('emissive_bright_px', 0)}b/{erep.get('emissive_soft_px', 0)}s "
+            f"eye_d={arep.get('max_eye_identical_nrm_diff', 0.0):.1f} splits=0 atlas=100%"
+        )
 
     if check_html and OUT_HTML.is_file():
         html = OUT_HTML.read_text(encoding="utf-8")
@@ -519,6 +604,7 @@ def main() -> int:
     ap.add_argument("--narc", type=str, default=None, help="Optional override path to BW NARC a/0/0/4")
     ap.add_argument("--audit-mesh", action="store_true", help="Also run Hullyeah studio/zebra mesh audit")
     ap.add_argument("--sheets", action="store_true", help="Also export static 2x4 studio sheet PNGs (on-demand; HTML5 simulator can export them directly)")
+    ap.add_argument("--with-demo", action="store_true", help="Also rebuild the 41 MB monolithic interactive_relight_demo.html during --stage all")
     args = ap.parse_args()
 
     species = args.species.lower()
@@ -533,10 +619,10 @@ def main() -> int:
         run_stage_lighting(cfg)
     if args.stage == "render" or (args.stage == "all" and args.sheets):
         run_stage_render(cfg)
-    if args.stage in ("all", "demo"):
+    if args.stage == "demo" or (args.stage == "all" and args.with_demo):
         run_stage_demo()
     if args.stage in ("all", "lighting", "render", "demo"):
-        verify_gates(species, check_html=(args.stage in ("all", "demo")))
+        verify_gates(species, check_html=(args.stage == "demo" or (args.stage == "all" and args.with_demo)))
     return 0
 
 

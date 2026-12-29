@@ -2,9 +2,9 @@
   "species": "emboar",
   "display_name": "Emboar",
   "monsno": 500,
-  "dae_rel": "emboar/Emboar/Emboar.dae",
+  "dae_rel": "emboar/500.glb",
   "img_prefix": "pm0500_00_",
-  "include_geos": ["pm0500_00_FireSkin1_4_0"],
+  "include_geos": ["Object_0", "Object_2"],
   "camera_mode": "auto",
   "pose_mode": "auto",
   "camera_front": { "azimuth_deg": 44.0, "elevation_deg": 20.0 },
@@ -29,6 +29,18 @@
       "15": { "mat": 5, "shadow":  0.00, "base_rgb": "palette" }
     }
   },
+  "emissive_zones": [
+    {
+      "name": "flame_mane_and_beard",
+      "mode": "cells",
+      "front_cells": [12, 13, 14, 15, 16, 17, 18, 19],
+      "back_cells": [10, 11, 13, 14, 15, 16, 17, 18, 19, 20],
+      "palette_indices": [5, 6, 8, 9, 12, 15],
+      "soft_palette_indices": [4, 7],
+      "bloom_radius": 5,
+      "bloom_strength": 0.42
+    }
+  ],
   "anatomy_notes": [
     "Massive bipedal fire boar with dark charcoal body and arms, flaming red/orange/yellow collar beard, orange shoulders/face, red thighs, gold belly swirls, and white tusks and claws."
   ]

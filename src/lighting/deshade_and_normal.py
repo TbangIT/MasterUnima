@@ -26,6 +26,7 @@ from scipy.ndimage import (
     distance_transform_edt,
     gaussian_filter,
     label,
+    map_coordinates,
     sobel,
     zoom,
 )
@@ -146,64 +147,242 @@ def compute_part_aware_dome(part_id: np.ndarray, valid: np.ndarray) -> np.ndarra
     return blended
 
 
+def compute_3d_to_2d_transform(
+    ref_mask: np.ndarray,
+    valid_2d: np.ndarray,
+    sh3d: np.ndarray | None = None,
+    shadow_2d: np.ndarray | None = None,
+    struct_mask: np.ndarray | None = None,
+) -> Tuple[float, float, float, float, float, bool]:
+    """
+    Compute robust 3D->2D affine scale+translation (sy, sx, ty, tx, iou, is_override) where 2D pixel
+    (y2, x2) samples 3D pixel ((y2 - ty) / sy, (x2 - tx) / sx).
+
+    Evaluates:
+      0. Exact endpoint-aligned tight-bbox baseline matching scipy.ndimage.zoom.
+      1. Core-mass percentile candidates ((5,95), (8,92), (12,88)), anisotropic + isotropic.
+      2. Deterministic local refinement around top 2 unique candidates.
+    Non-regression guards:
+      - Requires IoU gain >= +0.025 over exact tight-bbox baseline.
+      - When sh3d and shadow_2d are provided, rejects any candidate whose 3D->2D
+        shadow Pearson r drops by more than 0.02 relative to baseline (protects
+        curved thin silhouettes like liepard_back).
+      - Returns is_override=False on fallback so callers run the bit-exact zoom() path.
+    """
+    H, W = valid_2d.shape
+    ys2, xs2 = np.where(valid_2d)
+    y2_0, y2_1 = int(ys2.min()), int(ys2.max()) + 1
+    x2_0, x2_1 = int(xs2.min()), int(xs2.max()) + 1
+    h2, w2 = max(y2_1 - y2_0, 1), max(x2_1 - x2_0, 1)
+
+    ys3, xs3 = np.where(ref_mask)
+    y3_0, y3_1 = int(ys3.min()), int(ys3.max()) + 1
+    x3_0, x3_1 = int(xs3.min()), int(xs3.max()) + 1
+    h3, w3 = max(y3_1 - y3_0, 1), max(x3_1 - x3_0, 1)
+
+    sy_b = (h2 - 1) / max(h3 - 1, 1) if h2 > 1 else 1.0
+    sx_b = (w2 - 1) / max(w3 - 1, 1) if w2 > 1 else 1.0
+    ty_b = y2_0 - y3_0 * sy_b
+    tx_b = x2_0 - x3_0 * sx_b
+    base_ratio = sy_b / max(sx_b, 1e-6)
+
+    ref_m_f = ref_mask.astype(np.float32)
+    area_2d = int(valid_2d.sum())
+
+    def _eval_iou(sy: float, sx: float, ty: float, tx: float) -> float:
+        if sy <= 1e-4 or sx <= 1e-4:
+            return 0.0
+        # Exact target bbox that can contain non-zero warped ref_mask or valid_2d
+        my0 = max(0, int(math.floor(y3_0 * sy + ty)) - 1)
+        my1 = min(H, int(math.ceil(y3_1 * sy + ty)) + 1)
+        mx0 = max(0, int(math.floor(x3_0 * sx + tx)) - 1)
+        mx1 = min(W, int(math.ceil(x3_1 * sx + tx)) + 1)
+        if my1 <= my0 or mx1 <= mx0:
+            return 0.0
+        cy_vec = (np.arange(my0, my1, dtype=np.float32) - ty) / sy
+        cx_vec = (np.arange(mx0, mx1, dtype=np.float32) - tx) / sx
+        gy, gx = np.meshgrid(cy_vec, cx_vec, indexing="ij")
+        m_w = map_coordinates(ref_m_f, [gy, gx], order=1, mode="constant", cval=0.0) > 0.45
+        sub_v = valid_2d[my0:my1, mx0:mx1]
+        inter = int((m_w & sub_v).sum())
+        area_m = int(m_w.sum())
+        union = area_2d + area_m - inter
+        return float(inter / max(union, 1))
+
+    base_iou = _eval_iou(sy_b, sx_b, ty_b, tx_b)
+    candidates: List[Tuple[float, float, float, float, float]] = [(base_iou, sy_b, sx_b, ty_b, tx_b)]
+
+    my2, mx2 = float(np.median(ys2)), float(np.median(xs2))
+    my3, mx3 = float(np.median(ys3)), float(np.median(xs3))
+
+    def _aspect_ok(sy: float, sx: float) -> bool:
+        ratio = (sy / max(sx, 1e-6)) / max(base_ratio, 1e-6)
+        return 0.72 <= ratio <= 1.38
+
+    for p_lo, p_hi in ((5, 95), (8, 92), (12, 88)):
+        py2_0, py2_1 = float(np.percentile(ys2, p_lo)), float(np.percentile(ys2, p_hi))
+        px2_0, px2_1 = float(np.percentile(xs2, p_lo)), float(np.percentile(xs2, p_hi))
+        py3_0, py3_1 = float(np.percentile(ys3, p_lo)), float(np.percentile(ys3, p_hi))
+        px3_0, px3_1 = float(np.percentile(xs3, p_lo)), float(np.percentile(xs3, p_hi))
+        ch2, cw2 = max(py2_1 - py2_0, 1.0), max(px2_1 - px2_0, 1.0)
+        ch3, cw3 = max(py3_1 - py3_0, 1.0), max(px3_1 - px3_0, 1.0)
+
+        sy = ch2 / ch3
+        sx = cw2 / cw3
+        if _aspect_ok(sy, sx):
+            ty = py2_0 - py3_0 * sy
+            tx = px2_0 - px3_0 * sx
+            candidates.append((_eval_iou(sy, sx, ty, tx), sy, sx, ty, tx))
+
+        s_iso = math.sqrt(sy * sx)
+        if _aspect_ok(s_iso, s_iso):
+            ty_iso = my2 - my3 * s_iso
+            tx_iso = mx2 - mx3 * s_iso
+            candidates.append((_eval_iou(s_iso, s_iso, ty_iso, tx_iso), s_iso, s_iso, ty_iso, tx_iso))
+
+    # Deduplicate and pick top 2 unique seeds for local refinement
+    candidates.sort(key=lambda c: c[0], reverse=True)
+    seeds: List[Tuple[float, float, float, float, float]] = []
+    for cand in candidates:
+        if all(
+            abs(cand[1] - s[1]) > 0.015 or abs(cand[2] - s[2]) > 0.015
+            or abs(cand[3] - s[3]) > 1.5 or abs(cand[4] - s[4]) > 1.5
+            for s in seeds
+        ):
+            seeds.append(cand)
+        if len(seeds) >= 2:
+            break
+
+    best = (base_iou, sy_b, sx_b, ty_b, tx_b)
+    for _, sy0, sx0, ty0, tx0 in seeds:
+        # Center of this seed in 2D canvas
+        c3y, c3x = 0.5 * (y3_0 + y3_1), 0.5 * (x3_0 + x3_1)
+        c2y, c2x = c3y * sy0 + ty0, c3x * sx0 + tx0
+        for sm in (0.94, 1.00, 1.06, 1.12):
+            sy_r, sx_r = sy0 * sm, sx0 * sm
+            if not _aspect_ok(sy_r, sx_r):
+                continue
+            ty_c = c2y - c3y * sy_r
+            tx_c = c2x - c3x * sx_r
+            for dy in (-3.0, -1.0, 0.0, 1.0, 3.0):
+                for dx in (-3.0, -1.0, 0.0, 1.0, 3.0):
+                    sc = _eval_iou(sy_r, sx_r, ty_c + dy, tx_c + dx)
+                    if sc > best[0]:
+                        best = (sc, sy_r, sx_r, ty_c + dy, tx_c + dx)
+
+    # Non-regression guards: require >= +0.025 IoU gain over exact tight-bbox baseline
+    # and forbid shadow-correlation drops > 0.02 when shadow maps are supplied.
+    if best[0] >= base_iou + 0.025:
+        if sh3d is not None and shadow_2d is not None:
+            eval_base = struct_mask if struct_mask is not None else valid_2d
+            sh3_f = sh3d.astype(np.float32)
+
+            def _eval_shadow_r(sy: float, sx: float, ty: float, tx: float) -> float | None:
+                cy_v = (np.arange(H, dtype=np.float32) - ty) / max(sy, 1e-6)
+                cx_v = (np.arange(W, dtype=np.float32) - tx) / max(sx, 1e-6)
+                gy, gx = np.meshgrid(cy_v, cx_v, indexing="ij")
+                m_w = map_coordinates(ref_m_f, [gy, gx], order=1, mode="constant", cval=0.0)
+                s_num = map_coordinates(sh3_f * ref_m_f, [gy, gx], order=1, mode="constant", cval=0.0)
+                s_w = np.where(m_w > 0.25, s_num / np.maximum(m_w, 0.25), 1.0)
+                ov = eval_base & (m_w > 0.45)
+                if int(ov.sum()) < 16:
+                    return None
+                a, b = s_w[ov], shadow_2d[ov]
+                if float(a.std()) <= 1e-4 or float(b.std()) <= 1e-4:
+                    return None
+                r = float(np.corrcoef(a, b)[0, 1])
+                return 0.0 if np.isnan(r) else r
+
+            r_base = _eval_shadow_r(sy_b, sx_b, ty_b, tx_b)
+            r_cand = _eval_shadow_r(best[1], best[2], best[3], best[4])
+            if r_base is not None and r_cand is not None and r_cand < r_base - 0.02:
+                return float(sy_b), float(sx_b), float(ty_b), float(tx_b), float(base_iou), False
+
+        return float(best[1]), float(best[2]), float(best[3]), float(best[4]), float(best[0]), True
+    return float(sy_b), float(sx_b), float(ty_b), float(tx_b), float(base_iou), False
+
+
 def align_3d_to_2d(
     ref_normal: np.ndarray,
     ref_depth: np.ndarray,
     ref_mask: np.ndarray,
     ref_part_mat: np.ndarray,
     valid_2d: np.ndarray,
+    sh3d: np.ndarray | None = None,
+    shadow_2d: np.ndarray | None = None,
+    struct_mask: np.ndarray | None = None,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, float]:
     """
-    Align 3DS 3D reference normal/depth/mask/part_mat to the exact 2D sprite tight bounding box,
-    then extrapolate smoothly across any non-overlapping 2D silhouette pixels.
+    Align 3DS 3D reference normal/depth/mask/part_mat to the 2D sprite using core-mass
+    robust IoU alignment (non-regression guarded against tight-bbox baseline and
+    optional shadow correlation), then extrapolate smoothly across missing 2D pixels.
     """
     H, W = valid_2d.shape
-    ys2, xs2 = np.where(valid_2d)
-    y2_0, y2_1 = int(ys2.min()), int(ys2.max()) + 1
-    x2_0, x2_1 = int(xs2.min()), int(xs2.max()) + 1
-    h2, w2 = y2_1 - y2_0, x2_1 - x2_0
+    sy, sx, ty, tx, _, is_override = compute_3d_to_2d_transform(
+        ref_mask, valid_2d, sh3d=sh3d, shadow_2d=shadow_2d, struct_mask=struct_mask
+    )
 
-    ys3, xs3 = np.where(ref_mask)
-    y3_0, y3_1 = int(ys3.min()), int(ys3.max()) + 1
-    x3_0, x3_1 = int(xs3.min()), int(xs3.max()) + 1
+    if not is_override:
+        # Bit-exact tight-bbox scipy.ndimage.zoom fallback (0.0000 drift vs baseline)
+        ys2, xs2 = np.where(valid_2d)
+        y2_0, y2_1 = int(ys2.min()), int(ys2.max()) + 1
+        x2_0, x2_1 = int(xs2.min()), int(xs2.max()) + 1
+        h2, w2 = y2_1 - y2_0, x2_1 - x2_0
 
-    crop_n = ref_normal[y3_0:y3_1, x3_0:x3_1]
-    crop_d = ref_depth[y3_0:y3_1, x3_0:x3_1]
-    crop_m = ref_mask[y3_0:y3_1, x3_0:x3_1].astype(np.float32)
-    crop_p = ref_part_mat[y3_0:y3_1, x3_0:x3_1]
+        ys3, xs3 = np.where(ref_mask)
+        y3_0, y3_1 = int(ys3.min()), int(ys3.max()) + 1
+        x3_0, x3_1 = int(xs3.min()), int(xs3.max()) + 1
 
-    sy = h2 / crop_m.shape[0]
-    sx = w2 / crop_m.shape[1]
+        crop_n = ref_normal[y3_0:y3_1, x3_0:x3_1]
+        crop_d = ref_depth[y3_0:y3_1, x3_0:x3_1]
+        crop_m = ref_mask[y3_0:y3_1, x3_0:x3_1].astype(np.float32)
+        crop_p = ref_part_mat[y3_0:y3_1, x3_0:x3_1]
 
-    # Resize mask, depth, normals (bilinear with mask weighting), and part_mat (nearest)
-    m_res = zoom(crop_m, (sy, sx), order=1)
-    # Ensure exact target shape (h2, w2)
-    m_res = m_res[:h2, :w2]
-    mask_3d_box = m_res > 0.45
+        zy, zx = h2 / crop_m.shape[0], w2 / crop_m.shape[1]
+        m_res = zoom(crop_m, (zy, zx), order=1)[:h2, :w2]
+        mask_3d_box = m_res > 0.45
 
-    d_res = zoom(crop_d * crop_m, (sy, sx), order=1)[:h2, :w2]
-    d_res = np.where(m_res > 0.2, d_res / np.maximum(m_res, 0.2), 0.0)
+        d_res = zoom(crop_d * crop_m, (zy, zx), order=1)[:h2, :w2]
+        d_res = np.where(m_res > 0.2, d_res / np.maximum(m_res, 0.2), 0.0)
 
-    n_res = np.zeros((h2, w2, 3), dtype=np.float32)
-    for c in range(3):
-        nc = zoom(crop_n[..., c] * crop_m, (sy, sx), order=1)[:h2, :w2]
-        n_res[..., c] = np.where(m_res > 0.2, nc / np.maximum(m_res, 0.2), 0.0)
-    n_res[..., 2] = np.where(mask_3d_box, n_res[..., 2], 1.0)
-    n_res = normalize_vectors(n_res)
+        n_res = np.zeros((h2, w2, 3), dtype=np.float32)
+        for c in range(3):
+            nc = zoom(crop_n[..., c] * crop_m, (zy, zx), order=1)[:h2, :w2]
+            n_res[..., c] = np.where(m_res > 0.2, nc / np.maximum(m_res, 0.2), 0.0)
+        n_res[..., 2] = np.where(mask_3d_box, n_res[..., 2], 1.0)
+        n_res = normalize_vectors(n_res)
+        p_res = zoom(crop_p, (zy, zx), order=0)[:h2, :w2].astype(np.uint8)
 
-    p_res = zoom(crop_p, (sy, sx), order=0)[:h2, :w2].astype(np.uint8)
+        aligned_mask = np.zeros((H, W), dtype=bool)
+        aligned_depth = np.zeros((H, W), dtype=np.float32)
+        aligned_normal = np.zeros((H, W, 3), dtype=np.float32)
+        aligned_normal[..., 2] = 1.0
+        aligned_part_mat = np.zeros((H, W), dtype=np.uint8)
 
-    # Embed into full 2D sprite canvas
-    aligned_mask = np.zeros((H, W), dtype=bool)
-    aligned_depth = np.zeros((H, W), dtype=np.float32)
-    aligned_normal = np.zeros((H, W, 3), dtype=np.float32)
-    aligned_normal[..., 2] = 1.0
-    aligned_part_mat = np.zeros((H, W), dtype=np.uint8)
+        aligned_mask[y2_0:y2_1, x2_0:x2_1] = mask_3d_box
+        aligned_depth[y2_0:y2_1, x2_0:x2_1] = d_res
+        aligned_normal[y2_0:y2_1, x2_0:x2_1] = n_res
+        aligned_part_mat[y2_0:y2_1, x2_0:x2_1] = p_res
+    else:
+        cy_vec = (np.arange(H, dtype=np.float32) - ty) / max(sy, 1e-6)
+        cx_vec = (np.arange(W, dtype=np.float32) - tx) / max(sx, 1e-6)
+        gy, gx = np.meshgrid(cy_vec, cx_vec, indexing="ij")
 
-    aligned_mask[y2_0:y2_1, x2_0:x2_1] = mask_3d_box
-    aligned_depth[y2_0:y2_1, x2_0:x2_1] = d_res
-    aligned_normal[y2_0:y2_1, x2_0:x2_1] = n_res
-    aligned_part_mat[y2_0:y2_1, x2_0:x2_1] = p_res
+        ref_m_f = ref_mask.astype(np.float32)
+        m_res = map_coordinates(ref_m_f, [gy, gx], order=1, mode="constant", cval=0.0)
+        aligned_mask = m_res > 0.45
+
+        d_num = map_coordinates(ref_depth * ref_m_f, [gy, gx], order=1, mode="constant", cval=0.0)
+        aligned_depth = np.where(m_res > 0.2, d_num / np.maximum(m_res, 0.2), 0.0).astype(np.float32)
+
+        aligned_normal = np.zeros((H, W, 3), dtype=np.float32)
+        for c in range(3):
+            nc = map_coordinates(ref_normal[..., c] * ref_m_f, [gy, gx], order=1, mode="constant", cval=0.0)
+            aligned_normal[..., c] = np.where(m_res > 0.2, nc / np.maximum(m_res, 0.2), 0.0)
+        aligned_normal[..., 2] = np.where(aligned_mask, aligned_normal[..., 2], 1.0)
+        aligned_normal = normalize_vectors(aligned_normal)
+
+        aligned_part_mat = map_coordinates(ref_part_mat, [gy, gx], order=0, mode="constant", cval=0).astype(np.uint8)
 
     inter = int((aligned_mask & valid_2d).sum())
     union = int((aligned_mask | valid_2d).sum())
@@ -955,11 +1134,207 @@ def encode_normal_png(normals: np.ndarray, valid: np.ndarray) -> np.ndarray:
     return rgba
 
 
+_CONN4 = np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]], dtype=bool)
+_CONN8 = np.ones((3, 3), dtype=bool)
+
+
+def _color_luma(rgb: np.ndarray) -> np.ndarray:
+    return 0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]
+
+
+def _cosine_sim_rgb(a: np.ndarray, b: np.ndarray) -> float:
+    na = float(np.linalg.norm(a))
+    nb = float(np.linalg.norm(b))
+    if na < 1e-5 or nb < 1e-5:
+        return 0.0
+    return float(np.dot(a, b) / (na * nb))
+
+
+def apply_border_preserving_deshade(
+    idx_map: np.ndarray,
+    valid: np.ndarray,
+    palette: List[List[int]],
+    albedo: np.ndarray,
+    shadow: np.ndarray,
+    mat: np.ndarray,
+    deshade_cfg: Dict | None = None,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, Dict]:
+    """
+    Conservative spatial border-preserving de-shading (Stage 3a).
+
+    Case A (lit-side 1px sel-out border, "bordo in chiaro"):
+      A shadow-ramp pixel sitting on the 1px outer silhouette adjacent to a
+      brighter interior pixel of the SAME de-shaded ramp is partially rescued
+      from de-shading: 0.72 * original_border_rgb + 0.28 * lit_base_rgb,
+      protected as MAT_OUTLINE with shadow=-0.35.
+
+    Case B (shadowed-side 1px colored border, "bordo in ombra"):
+      A colored (non-black/charcoal, luma >= 36) MAT_OUTLINE pixel on the 1px
+      outer silhouette whose 4-connected interior structural neighbors are ALL
+      in shadow (<= -0.25) is gently lifted toward a hue-consistent neutral
+      border tone from the palette: 0.55 * original + 0.45 * neutral_target.
+      Skipped if no conservative ramp sibling exists.
+    """
+    H, W = idx_map.shape
+    alb_out = albedo.copy()
+    sh_out = shadow.copy()
+    mat_out = mat.copy()
+
+    case_a_mask = np.zeros((H, W), dtype=bool)
+    case_b_mask = np.zeros((H, W), dtype=bool)
+
+    if not np.any(valid):
+        return alb_out, sh_out, mat_out, {
+            "case_a_lit_selout_px": 0,
+            "case_b_shadow_lifted_px": 0,
+            "case_a_mask": case_a_mask,
+            "case_b_mask": case_b_mask,
+        }
+
+    pal_arr = np.array(palette, dtype=np.float32)
+    n_pal = len(pal_arr)
+    pal_luma = _color_luma(pal_arr)
+
+    cfg_base_rgb = pal_arr.copy()
+    cfg_mat = np.full(n_pal, MAT_ORGANIC, dtype=np.uint8)
+    cfg_shadow = np.zeros(n_pal, dtype=np.float32)
+    entries = (deshade_cfg or {}).get("entries", {})
+    for idx_str, spec in entries.items():
+        idx_val = int(idx_str)
+        if not (0 <= idx_val < n_pal):
+            continue
+        base_rgb = spec.get("base_rgb", "palette")
+        if base_rgb == "palette":
+            cfg_base_rgb[idx_val] = pal_arr[idx_val]
+        elif isinstance(base_rgb, str) and base_rgb.startswith("lit:"):
+            ref_idx = int(base_rgb.split(":", 1)[1])
+            if 0 <= ref_idx < n_pal:
+                cfg_base_rgb[idx_val] = pal_arr[ref_idx]
+        else:
+            cfg_base_rgb[idx_val] = np.array(base_rgb, dtype=np.float32)
+        cfg_mat[idx_val] = int(spec.get("mat", MAT_ORGANIC))
+        cfg_shadow[idx_val] = float(spec.get("shadow", 0.0))
+
+    outer1 = valid & binary_dilation(~valid, structure=_CONN4)
+    interior = valid & (~outer1)
+    struct_mats = (mat_out == MAT_ORGANIC) | (mat_out == MAT_HARD_ARMOR) | (mat_out == MAT_CLAW)
+
+    # --- Case A: Lit-side 1px sel-out border ---
+    cand_a = outer1 & struct_mats & (sh_out <= -0.15)
+    seed_a = np.zeros((H, W), dtype=bool)
+    ys_a, xs_a = np.where(cand_a)
+    for y, x in zip(ys_a.tolist(), xs_a.tolist()):
+        idx_p = int(idx_map[y, x])
+        base_p = cfg_base_rgb[idx_p]
+        for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            ny, nx = y + dy, x + dx
+            if 0 <= ny < H and 0 <= nx < W and interior[ny, nx]:
+                idx_n = int(idx_map[ny, nx])
+                if float(np.max(np.abs(cfg_base_rgb[idx_n] - base_p))) <= 4.0 and sh_out[ny, nx] >= 0.15:
+                    seed_a[y, x] = True
+                    break
+
+    case_a_mask = seed_a.copy()
+    if np.any(seed_a):
+        # 1-pass curve continuation along same (idx_map, mat) on outer1
+        near_seed_a = binary_dilation(seed_a, structure=_CONN8) & cand_a & (~seed_a)
+        ys_c, xs_c = np.where(near_seed_a)
+        for y, x in zip(ys_c.tolist(), xs_c.tolist()):
+            idx_p = int(idx_map[y, x])
+            mat_p = int(mat_out[y, x])
+            base_p = cfg_base_rgb[idx_p]
+            # Verify 8-connected seed shares exact (idx, mat)
+            same_seed = False
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    if dy == 0 and dx == 0:
+                        continue
+                    ny, nx = y + dy, x + dx
+                    if 0 <= ny < H and 0 <= nx < W and seed_a[ny, nx]:
+                        if int(idx_map[ny, nx]) == idx_p and int(mat_out[ny, nx]) == mat_p:
+                            same_seed = True
+                            break
+                if same_seed:
+                    break
+            if not same_seed:
+                continue
+            for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                ny, nx = y + dy, x + dx
+                if 0 <= ny < H and 0 <= nx < W and interior[ny, nx]:
+                    idx_n = int(idx_map[ny, nx])
+                    if float(np.max(np.abs(cfg_base_rgb[idx_n] - base_p))) <= 4.0 and sh_out[ny, nx] >= 0.0:
+                        case_a_mask[y, x] = True
+                        break
+
+    if np.any(case_a_mask):
+        ys_f, xs_f = np.where(case_a_mask)
+        for y, x in zip(ys_f.tolist(), xs_f.tolist()):
+            idx_p = int(idx_map[y, x])
+            blended = 0.72 * pal_arr[idx_p] + 0.28 * cfg_base_rgb[idx_p]
+            alb_out[y, x, :3] = np.clip(np.round(blended), 0, 255).astype(np.uint8)
+            mat_out[y, x] = MAT_OUTLINE
+            sh_out[y, x] = -0.35
+
+    # --- Case B: Shadowed-side 1px colored border ---
+    # Strictly excludes black/charcoal structural outlines (pal_luma < 36.0)
+    cand_b = outer1 & (mat_out == MAT_OUTLINE) & (~case_a_mask) & (sh_out <= -0.50)
+    ys_b, xs_b = np.where(cand_b)
+    for y, x in zip(ys_b.tolist(), xs_b.tolist()):
+        idx_p = int(idx_map[y, x])
+        lp = float(pal_luma[idx_p])
+        if lp < 36.0:
+            continue
+        nbr_struct = []
+        for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            ny, nx = y + dy, x + dx
+            if 0 <= ny < H and 0 <= nx < W and interior[ny, nx] and struct_mats[ny, nx]:
+                nbr_struct.append((ny, nx))
+        if not nbr_struct:
+            continue
+        if not all(float(sh_out[ny, nx]) <= -0.25 for ny, nx in nbr_struct):
+            continue
+        # Representative interior base RGB
+        ref_ny, ref_nx = nbr_struct[0]
+        base_rgb = cfg_base_rgb[int(idx_map[ref_ny, ref_nx])]
+        base_luma = float(_color_luma(base_rgb))
+        # Find conservative neutral border target in palette
+        best_j = -1
+        best_dl = 1e9
+        for j in range(1, n_pal):
+            if j == idx_p:
+                continue
+            lj = float(pal_luma[j])
+            dl = lj - lp
+            if not (12.0 <= dl <= 42.0):
+                continue
+            if lj >= base_luma - 12.0:
+                continue
+            cs_p = _cosine_sim_rgb(pal_arr[j], pal_arr[idx_p])
+            cs_b = _cosine_sim_rgb(pal_arr[j], base_rgb)
+            if cs_p >= 0.92 or cs_b >= 0.90:
+                if dl < best_dl:
+                    best_dl = dl
+                    best_j = j
+        if best_j >= 0:
+            lifted = 0.55 * pal_arr[idx_p] + 0.45 * pal_arr[best_j]
+            alb_out[y, x, :3] = np.clip(np.round(lifted), 0, 255).astype(np.uint8)
+            case_b_mask[y, x] = True
+
+    border_stats = {
+        "case_a_lit_selout_px": int(case_a_mask.sum()),
+        "case_b_shadow_lifted_px": int(case_b_mask.sum()),
+        "case_a_mask": case_a_mask,
+        "case_b_mask": case_b_mask,
+    }
+    return alb_out, sh_out, mat_out, border_stats
+
+
 def deshade_from_config(
     asm_idx: np.ndarray,
     valid: np.ndarray,
     palette: List[List[int]],
     deshade_cfg: Dict,
+    preserve_borders: bool = True,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Declarative JSON-driven palette de-shading (zero Python code edits for new species)."""
     H, W = asm_idx.shape
@@ -989,6 +1364,10 @@ def deshade_from_config(
             albedo[rm, :3] = palette[int(i_val)]
             mat[rm] = MAT_ORGANIC
     albedo[valid, 3] = 255
+    if preserve_borders:
+        albedo, shadow, mat, _ = apply_border_preserving_deshade(
+            asm_idx, valid, palette, albedo, shadow, mat, deshade_cfg
+        )
     return albedo, shadow, mat
 
 
@@ -1019,8 +1398,18 @@ def process_view(species: str, view: str, cfg: Dict | None = None) -> Dict:
 
     # 2. De-shade albedo, extract shadow map, classify semantic materials
     deshade_cfg = (cfg or {}).get("deshade", {})
+    border_stats_summary = {"case_a_lit_selout_px": 0, "case_b_shadow_lifted_px": 0}
     if deshade_cfg.get("mode") == "declarative":
-        albedo, shadow_map, mat_map = deshade_from_config(asm_idx, valid, palette, deshade_cfg)
+        albedo, shadow_map, mat_map = deshade_from_config(
+            asm_idx, valid, palette, deshade_cfg, preserve_borders=False
+        )
+        albedo, shadow_map, mat_map, bstats = apply_border_preserving_deshade(
+            asm_idx, valid, palette, albedo, shadow_map, mat_map, deshade_cfg
+        )
+        border_stats_summary = {
+            "case_a_lit_selout_px": bstats["case_a_lit_selout_px"],
+            "case_b_shadow_lifted_px": bstats["case_b_shadow_lifted_px"],
+        }
     elif species == "samurott":
         albedo, shadow_map, mat_map = deshade_and_classify_samurott(asm_idx, valid, palette, view)
     elif species == "charizard":
@@ -1087,6 +1476,7 @@ def process_view(species: str, view: str, cfg: Dict | None = None) -> Dict:
         "deduced_elevation_deg": round(float(el_deg), 2),
         "r2_original_vs_3d": round(float(r2), 4),
         "corrector_weight_used": corrector_weight,
+        "border_stats": border_stats_summary,
         "pixel_art_discrepancy_notes": notes,
     }
     with open(out_dir / f"{view}_light_analysis.json", "w") as f:

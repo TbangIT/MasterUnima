@@ -29,12 +29,25 @@
       "6": { "mat": 2, "shadow": -0.50, "base_rgb": "lit:5" },
       "7": { "mat": 5, "shadow": 0.0, "base_rgb": "palette" },
       "8": { "mat": 5, "shadow": 0.0, "base_rgb": "palette" },
+      "9": { "mat": 5, "shadow": 0.0, "base_rgb": "palette" },
       "10": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" },
+      "11": { "mat": 2, "shadow": -0.40, "base_rgb": "palette" },
+      "12": { "mat": 2, "shadow": -0.60, "base_rgb": "palette" },
       "13": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
       "14": { "mat": 4, "shadow": 0.0, "base_rgb": "palette" },
       "15": { "mat": 6, "shadow": 0.0, "base_rgb": "palette" }
     }
   },
+  "emissive_zones": [
+    {
+      "name": "electric_crest_and_turbine",
+      "mode": "palette",
+      "palette_indices": [7, 8, 9],
+      "soft_palette_indices": [10, 11],
+      "bloom_radius": 5,
+      "bloom_strength": 0.48
+    }
+  ],
   "anatomy_notes": [
     "Charcoal-grey armored dragon with darker jet-black chest, knee, and turbine-tail plates, glowing cyan head-crest tip, and crimson eyes."
   ]
