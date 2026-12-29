@@ -82,29 +82,34 @@ def _load_valid_2d(species: str, view: str) -> np.ndarray:
     return coords[..., 0] >= 0
 
 
-def run_stage_3d(cfg: dict[str, Any], audit_mesh: bool) -> dict[str, Any]:
-    """Stage 2: Load DAE -> Step A bounded sweep -> automatic Step B Hybrid if unposed -> export OBJ & 256x256 refs."""
+def _resolve_model_and_geos(cfg: dict[str, Any], allow_download: bool = False) -> tuple[Path, set[str] | None]:
     species = cfg["species"]
-    sp_out = OUT_MODEL3D / species
-    sp_out.mkdir(parents=True, exist_ok=True)
     dae_path = RAW_3DS_DIR / cfg["dae_rel"]
     if not dae_path.is_file():
         if dae_path.suffix.lower() != ".glb":
             dae_path = RAW_3DS_DIR / species / f"{int(cfg['monsno'])}.glb"
-        if not dae_path.is_file():
+        if not dae_path.is_file() and allow_download:
             dae_path.parent.mkdir(parents=True, exist_ok=True)
             load_glb.download_pokemon_3d_glb(
                 int(cfg["monsno"]), dae_path, female=bool(cfg.get("female", False))
             )
             print(f"  [2/dl      {species}] downloaded {dae_path}")
-
     inc = set(cfg["include_geos"]) if cfg.get("include_geos") else None
-    if dae_path.suffix.lower() == ".glb" and inc is not None:
+    if dae_path.is_file() and dae_path.suffix.lower() == ".glb" and inc is not None:
         glb_geos, _ = load_glb.inspect_glb_geometries(dae_path, species=species)
         glb_names = {g for g, _, _ in glb_geos}
         if not (inc & glb_names):
             inc = {g for g, _, is_prop in glb_geos if not is_prop} or None
             print(f"  [2/geos    {species}] remapped stale include_geos -> {sorted(inc) if inc else 'ALL'}")
+    return dae_path, inc
+
+
+def run_stage_3d(cfg: dict[str, Any], audit_mesh: bool) -> dict[str, Any]:
+    """Stage 2: Load DAE -> Step A bounded sweep -> automatic Step B Hybrid if unposed -> export OBJ & 256x256 refs."""
+    species = cfg["species"]
+    sp_out = OUT_MODEL3D / species
+    sp_out.mkdir(parents=True, exist_ok=True)
+    dae_path, inc = _resolve_model_and_geos(cfg, allow_download=True)
     pose_mode = cfg.get("pose_mode", "auto")
     camera_mode = cfg.get("camera_mode", "auto")
 
@@ -348,8 +353,7 @@ def run_stage_lighting(cfg: dict[str, Any]) -> None:
         print(f"  [3a/deshade {species}/{view}] L_orig az={r['deduced_azimuth_deg']:+.1f} el={r['deduced_elevation_deg']:+.1f} R2={r['r2_original_vs_3d']:.3f}")
 
     # Load posed 3D mesh for Step A+ Multi-View Bank (±12°)
-    dae_path = RAW_3DS_DIR / cfg["dae_rel"]
-    inc = set(cfg["include_geos"]) if cfg.get("include_geos") else None
+    dae_path, inc = _resolve_model_and_geos(cfg, allow_download=True)
     if state_3d.get("solved_ops"):
         mesh = apose.parse_dae_with_world_ops(dae_path, inc, state_3d["solved_ops"])
     elif cfg.get("pose_euler_deg"):
